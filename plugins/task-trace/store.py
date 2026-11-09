@@ -32,6 +32,19 @@ def _boolean(value, name):
     return value
 
 
+def merge_place(connection, task_id, decision_ids):
+    """(node_id, created_at) where a merged decision sits: at the latest of the decisions it merges."""
+    marks = ",".join("?" * len(decision_ids))
+    rows = connection.execute("""SELECT d.node_id,d.created_at,n.id AS present FROM trace_decisions d
+        LEFT JOIN nodes n ON n.id=d.node_id AND n.deleted_at IS NULL
+        WHERE d.task_id=? AND d.id IN (%s) ORDER BY d.created_at DESC,d.position DESC""" % marks, [task_id] + list(decision_ids)).fetchall()
+    if not rows:
+        return None, None
+    anchored = next((row for row in rows if row["present"]), None)
+    latest = anchored or rows[0]
+    return (latest["node_id"] if anchored else None), latest["created_at"]
+
+
 class TaskTraceStore:
     def __init__(self, data_dir=None):
         directory = data_dir or os.environ.get("TASK_TRACE_DATA_DIR")
@@ -205,6 +218,19 @@ class TaskTraceStore:
             # Working agreements (how to work: testing, tools) are kept apart from product decisions.
             if "category" not in {row["name"] for row in connection.execute("PRAGMA table_info(trace_decisions)")}:
                 connection.execute("ALTER TABLE trace_decisions ADD COLUMN category TEXT NOT NULL DEFAULT 'product'")
+            # Same-topic decisions folded into one (not a changed mind): hidden from the path, listed under the
+            # decision they were merged into. Earlier merges are recognized as one decision replacing several.
+            if "merged" not in {row["name"] for row in connection.execute("PRAGMA table_info(trace_decisions)")}:
+                connection.execute("ALTER TABLE trace_decisions ADD COLUMN merged INTEGER NOT NULL DEFAULT 0")
+                for topic in connection.execute("SELECT id,task_id,supersedes_json FROM trace_decisions").fetchall():
+                    merged = json.loads(topic["supersedes_json"] or "[]")
+                    if len(merged) < 2:
+                        continue
+                    marks = ",".join("?" * len(merged))
+                    connection.execute("UPDATE trace_decisions SET merged=1 WHERE task_id=? AND superseded_by=? AND id IN (%s)" % marks,
+                                       [topic["task_id"], topic["id"]] + merged)
+                    connection.execute("UPDATE trace_decisions SET node_id=?,created_at=? WHERE id=?",
+                                       merge_place(connection, topic["task_id"], merged) + (topic["id"],))
             connection.commit()
         except BaseException:
             connection.rollback()
@@ -408,6 +434,7 @@ class TaskTraceStore:
             item = {key: decision[key] for key in ("id", "statement", "rationale", "superseded_by", "created_at",
                                                    "updated_at", "position", "basis", "node_id", "revoked_reason")}
             item["category"] = decision["category"] if "category" in decision.keys() else "product"
+            item["merged"] = bool(decision["merged"]) if "merged" in decision.keys() else False
             for key in ("alternatives", "evidence", "supersedes", "refines"):
                 item[key] = json.loads(decision[key + "_json"])
             item["status"] = ("superseded" if item["superseded_by"] else

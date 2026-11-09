@@ -199,24 +199,35 @@ function field(t, name, glyph, label, value, secondary) {
 
 // The path: phases on one line, steps, decisions; older rows behind a dashed stub.
 function pathRows(t) {
-  const decisions = t.decisions.filter((d) => d.category !== "practice");
+  // Merged decisions are listed under the decision they were merged into.
+  const decisions = t.decisions.filter((d) => d.category !== "practice" && !d.merged).sort((a, b) => (a.position || 0) - (b.position || 0));
   const anchored = {}; const loose = [];
   const nodeIds = new Set(t.nodes.map((n) => n.id));
   for (const d of decisions) (d.node_id && nodeIds.has(d.node_id) ? (anchored[d.node_id] ||= []) : loose).push(d);
+  // Decisions whose step is gone keep their place in time.
+  loose.sort((a, b) => date(a.created_at) - date(b.created_at));
   const entries = [];
-  for (const n of t.nodes) { entries.push({ node: n }); for (const d of anchored[n.id] || []) entries.push({ decision: d }); }
+  for (const n of t.nodes) {
+    while (loose.length && date(loose[0].created_at) < date(n.created_at)) entries.push({ decision: loose.shift() });
+    entries.push({ node: n });
+    for (const d of anchored[n.id] || []) entries.push({ decision: d });
+  }
   for (const d of loose) entries.push({ decision: d });
   const done = Object.fromEntries(t.phases.filter((p) => p.state === "done").map((p) => [p.id, p]));
-  const phaseOf = Object.fromEntries(t.nodes.map((n) => [n.id, n.phase_id]));
+  const phaseOfNode = Object.fromEntries(t.nodes.map((n) => [n.id, n.phase_id]));
+  const phaseOf = (e) => (e.node ? e.node.phase_id : phaseOfNode[e.decision.node_id]);
+  // A finished phase is one row, where its last step is, even when its steps are not adjacent.
+  const phaseEntries = {}, phaseEnd = {};
+  entries.forEach((e, i) => { const pid = phaseOf(e); if (pid && done[pid]) { (phaseEntries[pid] ||= []).push(e); phaseEnd[pid] = i; } });
   const rows = [];
-  for (const e of entries) {
-    const pid = e.node ? e.node.phase_id : phaseOf[e.decision.node_id];
+  entries.forEach((e, i) => {
+    const pid = phaseOf(e);
     const pending = e.node && !e.node.summarized_at && e.node.summary_source === "capture";
     const last = rows[rows.length - 1];
-    if (pid && done[pid]) { if (last && last.phase?.id === pid) last.entries.push(e); else rows.push({ phase: done[pid], entries: [e], id: "p:" + pid }); }
+    if (pid && done[pid]) { if (phaseEnd[pid] === i) rows.push({ phase: done[pid], entries: phaseEntries[pid], id: "p:" + pid }); }
     else if (pending) { if (last && last.pending) last.rounds.push(e.node); else rows.push({ pending: true, rounds: [e.node], id: "r:" + e.node.id }); }
     else rows.push({ entry: e, id: (e.node || e.decision).id });
-  }
+  });
   return rows.map((r) => (r.pending && r.rounds.length === 1 ? { entry: { node: r.rounds[0] }, id: r.rounds[0].id } : r));
 }
 function trace(t, row) {
@@ -259,14 +270,15 @@ function pathRow(t, r, last) {
 function entryHtml(t, e, last) {
   if (e.decision) {
     const d = e.decision, inactive = d.status !== "accepted", open = S.expanded.has("d:" + d.id), key = "decision:" + d.id;
-    const replacement = t.decisions.find((x) => x.id === d.superseded_by);
+    const replacement = d.merged ? null : t.decisions.find((x) => x.id === d.superseded_by);
+    const mergedFrom = t.decisions.filter((x) => x.merged && x.superseded_by === d.id);
     const fixed = t.manual_fields.includes("decision:" + d.id);
     const body = S.drafts[key] !== undefined ? `<input class="edit" data-edit="${key}" value="${esc(S.drafts[key])}">`
-      : `<span class="text ${inactive ? "strike" : ""}" data-dbl="decision">${esc(d.statement)}${replacement ? `<div class="sub">→ ${L("改为", "Now")}：${esc(replacement.statement)}</div>` : d.status === "revoked" ? `<div class="sub">${L("已撤销", "Revoked")}${d.revoked_reason ? "：" + esc(d.revoked_reason) : ""}</div>` : ""}</span>`;
+      : `<span class="text ${inactive ? "strike" : ""}" data-dbl="decision">${esc(d.statement)}${replacement ? `<div class="sub">→ ${L("改为", "Now")}：${esc(replacement.statement)}</div>` : mergedFrom.length && !open ? `<div class="sub">${L(`合并自 ${mergedFrom.length} 条`, `Merged from ${mergedFrom.length}`)}</div>` : d.status === "revoked" ? `<div class="sub">${L("已撤销", "Revoked")}${d.revoked_reason ? "：" + esc(d.revoked_reason) : ""}</div>` : ""}</span>`;
     return `<div class="point ${last ? "last" : ""}"><span class="dot" style="background:${KIND.decision};opacity:${inactive ? .35 : 1}" data-tip="${inactive ? L("已失效的决定", "Inactive decision") : L("决定", "Decision")}"></span><div class="point-body">
       <div class="point-head" data-act="decision" data-id="${d.id}" data-menu="decision">${body}<span class="time">${short(d.created_at)}</span>
       <button class="icon lock ${fixed ? "fixed" : ""}" data-act="fix" data-target="decision:${d.id}" data-on="${fixed}" data-tip="${fixed ? L("已锁定：AI 不会替代或撤销（点击解锁）", "Locked: AI will not supersede or revoke it") : L("锁定：AI 不再替代或撤销", "Lock: AI will not supersede or revoke it")}">${fixed ? "🔒" : "🔓"}</button></div>
-      ${open ? `<div class="source">${d.rationale ? `${L("理由", "Why")}：${esc(d.rationale)}\n` : ""}${(d.alternatives || []).map((a) => `${L("未采用", "Not chosen")}：${esc(a.option)}${a.reason ? `（${esc(a.reason)}）` : ""}`).join("\n")}</div>` : ""}</div></div>`;
+      ${open ? `<div class="source">${d.rationale ? `${L("理由", "Why")}：${esc(d.rationale)}\n` : ""}${(d.alternatives || []).map((a) => `${L("未采用", "Not chosen")}：${esc(a.option)}${a.reason ? `（${esc(a.reason)}）` : ""}`).join("\n")}${mergedFrom.length ? `${L(`合并自 ${mergedFrom.length} 条：`, `Merged from ${mergedFrom.length}:`)}\n${mergedFrom.map((x) => "· " + esc(x.statement)).join("\n")}` : ""}</div>` : ""}</div></div>`;
   }
   const n = e.node, key = "node:" + n.id, open = S.expanded.has("n:" + n.id), fixed = n.summary_source === "manual";
   const pending = !n.summarized_at && n.summary_source === "capture";

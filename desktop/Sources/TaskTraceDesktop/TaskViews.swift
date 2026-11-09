@@ -716,7 +716,8 @@ struct TaskTraceRootView: View {
         var anchored: [String: [TraceDecision]] = [:]
         var loose: [TraceDecision] = []
         // Working agreements are not part of the path; they sit behind "约定" in its header.
-        for decision in task.decisions.filter({ $0.category != "practice" }).sorted(by: { ($0.position ?? 0) < ($1.position ?? 0) }) {
+        // Merged decisions are listed under the decision they were merged into.
+        for decision in task.decisions.filter({ $0.category != "practice" && !$0.merged }).sorted(by: { ($0.position ?? 0) < ($1.position ?? 0) }) {
             if let node = decision.nodeID, nodeIDs.contains(node) { anchored[node, default: []].append(decision) }
             else { loose.append(decision) }
         }
@@ -754,21 +755,25 @@ struct TaskTraceRootView: View {
         let done = Dictionary(uniqueKeysWithValues: task.phases.filter { $0.state == "done" }.map { ($0.id, $0) })
         let nodePhase = Dictionary(uniqueKeysWithValues: task.nodes.map { ($0.id, $0.phaseID) })
         var rows: [PathRow] = []
-        for entry in pathEntries(task) {
-            var phaseID: String?
-            var pendingNode: TraceNode?
+        let entries = pathEntries(task)
+        func phaseOf(_ entry: PathEntry) -> String? {
             switch entry {
-            case .node(let node):
-                phaseID = node.phaseID
-                if node.isPending { pendingNode = node }
-            case .decision(let decision):
-                phaseID = decision.nodeID.flatMap { nodePhase[$0] ?? nil }
+            case .node(let node): return node.phaseID
+            case .decision(let decision): return decision.nodeID.flatMap { nodePhase[$0] ?? nil }
             }
-            if let id = phaseID, let phase = done[id] {
-                if let last = rows.last, last.kind == .phase, last.phase?.id == id {
-                    rows[rows.count - 1] = PathRow(kind: .phase, entries: last.entries + [entry], phase: phase, rounds: [])
-                } else {
-                    rows.append(PathRow(kind: .phase, entries: [entry], phase: phase, rounds: []))
+        }
+        // A finished phase is one row, where its last step is, even when its steps are not adjacent.
+        var phaseEntries: [String: [PathEntry]] = [:]
+        var phaseEnd: [String: Int] = [:]
+        for (index, entry) in entries.enumerated() {
+            if let id = phaseOf(entry), done[id] != nil { phaseEntries[id, default: []].append(entry); phaseEnd[id] = index }
+        }
+        for (index, entry) in entries.enumerated() {
+            var pendingNode: TraceNode?
+            if case .node(let node) = entry, node.isPending { pendingNode = node }
+            if let id = phaseOf(entry), let phase = done[id] {
+                if phaseEnd[id] == index {
+                    rows.append(PathRow(kind: .phase, entries: phaseEntries[id] ?? [], phase: phase, rounds: []))
                 }
             } else if let node = pendingNode {
                 if let last = rows.last, last.kind == .pending {
@@ -1142,6 +1147,7 @@ struct TaskTraceRootView: View {
         let expanded = expandedNodes.contains(key)
         let inactive = decision.status != "accepted"
         let replacement = task.decisions.first { $0.id == decision.supersededBy }
+        let mergedFrom = task.decisions.filter { $0.merged && $0.supersededBy == decision.id }
         return HStack(alignment: .top, spacing: 9) {
             Circle().fill(Color.orange.opacity(inactive ? 0.35 : 1))
                 .frame(width: 7, height: 7).padding(.top, 5)
@@ -1163,6 +1169,8 @@ struct TaskTraceRootView: View {
                             }
                             if let replacement {
                                 Text(L("→ 改为：\(replacement.statement)", "→ Now: \(replacement.statement)")).font(.caption).foregroundStyle(.tertiary).lineLimit(1)
+                            } else if !mergedFrom.isEmpty && !expanded {
+                                Text(L("合并自 \(mergedFrom.count) 条", "Merged from \(mergedFrom.count)")).font(.caption).foregroundStyle(.tertiary)
                             } else if decision.status == "revoked" {
                                 Text(L("已撤销", "Revoked") + (decision.revokedReason.isEmpty ? "" : "：\(decision.revokedReason)"))
                                     .font(.caption).foregroundStyle(.tertiary)
@@ -1208,6 +1216,14 @@ struct TaskTraceRootView: View {
                         }
                         if let basis = basisLabel(decision.basis) {
                             Text(L("依据：\(basis)", "Basis: \(basis)")).font(.caption).foregroundStyle(.secondary)
+                        }
+                        if !mergedFrom.isEmpty {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(L("合并自 \(mergedFrom.count) 条：", "Merged from \(mergedFrom.count):")).font(.caption).foregroundStyle(.secondary)
+                                ForEach(mergedFrom) { original in
+                                    Text("· " + original.statement).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                                }
+                            }
                         }
                         ForEach(Array(decision.alternatives.enumerated()), id: \.offset) { _, alternative in
                             Text(L("未采用：\(alternative.option)\(alternative.reason.isEmpty ? "" : "（\(alternative.reason)）")",

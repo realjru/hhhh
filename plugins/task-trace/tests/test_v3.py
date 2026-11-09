@@ -1244,6 +1244,67 @@ class MergeTests(Harness):
             self.assertEqual(sorted(active), sorted(["存储用 SQLite", "统一应用文案：伙伴、门派、个人记忆"]))
 
 
+    def merged_card(self, how):
+        self.turn("文案", "好。", {"title": "任务", "decisions": [{"id": "new:a", "text": "伙伴称为伙伴", "basis": "user"}],
+                                 "trace": [{"turn": "current", "text": "定了伙伴的叫法", "kind": "progress"}]})
+        self.turn("门派", "好。", {"decisions": [{"id": "new:b", "text": "harness 称为门派", "basis": "user"}],
+                                 "trace": [{"turn": "current", "text": "定了门派的叫法", "kind": "progress"}]})
+        self.turn("存储", "好。", {"trace": [{"turn": "current", "text": "存储改用 SQLite", "kind": "progress"}]})
+        refs = [alias(d["id"]) for d in self.task()["decisions"]]
+        self.turn("整理", "好。", {"decisions": [{"id": "new:words", "text": "应用用词：伙伴、门派", "basis": "user", how: refs}]})
+        return self.task()
+
+    def test_merged_decisions_leave_the_path_and_the_topic_takes_the_latest_place(self):
+        for how in ("merges", "supersedes"):  # Replacing several at once is read as a merge too.
+            with self.subTest(how=how):
+                self.setUp()
+                task = self.merged_card(how)
+                old = [d for d in task["decisions"] if d["status"] == "superseded"]
+                topic = next(d for d in task["decisions"] if d["status"] == "accepted")
+                self.assertEqual(len(old), 2)
+                self.assertTrue(all(d["merged"] for d in old))
+                self.assertFalse(topic["merged"])
+                latest = next(d for d in old if d["statement"] == "harness 称为门派")
+                self.assertEqual(topic["node_id"], latest["node_id"], "placed where the latest merged decision was")
+
+    def test_a_single_replacement_is_a_changed_mind_not_a_merge(self):
+        self.turn("存储", "好。", {"title": "任务", "decisions": [{"id": "new:json", "text": "存储用 JSON", "basis": "user"}]})
+        ref = alias(self.task()["decisions"][0]["id"])
+        self.turn("改", "好。", {"decisions": [{"id": "new:sql", "text": "存储改用 SQLite", "basis": "user", "supersedes": [ref]}]})
+        old = next(d for d in self.task()["decisions"] if d["status"] == "superseded")
+        self.assertFalse(old["merged"])
+
+    def test_a_merged_decision_is_one_line_and_long_decisions_get_a_note(self):
+        self.turn("定", "好。", {"title": "任务", "decisions": [{"id": "new:a", "text": "伙伴称为伙伴", "basis": "user"},
+                                                            {"id": "new:b", "text": "harness 称为门派", "basis": "user"}]})
+        task = self.task()
+        refs = [alias(d["id"]) for d in task["decisions"]]
+        with self.assertRaises(checkpoint.CheckpointRejected) as caught:
+            checkpoint.validate({"decisions": [{"id": "new:w", "text": "用词" + "很长" * 50, "basis": "user", "merges": refs}]}, task)
+        self.assertIn("merges decisions but has", " ".join(caught.exception.errors))
+        self.turn("再定", "好。", {"decisions": [{"id": "new:c", "text": "设置" + "、分区" * 25, "basis": "user"}]})
+        with self.store._transaction() as db:
+            notes = json.loads(db.execute("SELECT changes_json FROM trace_checkpoints ORDER BY created_at DESC LIMIT 1").fetchone()[0])["notes"]
+        self.assertTrue(any("is long" in note for note in notes), notes)
+
+    def test_the_card_asks_to_shorten_decisions_written_as_lists(self):
+        self.turn("定", "好。", {"title": "任务", "decisions": [{"id": "new:a", "text": "界面：" + "、分区" * 30, "basis": "user"}]})
+        task = self.task()
+        text, _ = checkpoint.card(self.store._connect(), self.store, task["id"])
+        self.assertIn("Too long", text)
+        self.assertIn(alias(task["decisions"][0]["id"]), text)
+
+    def test_existing_merges_are_recognized_on_upgrade(self):
+        task = self.merged_card("supersedes")
+        with self.store._transaction(write=True) as db:
+            db.execute("UPDATE trace_decisions SET merged=0")
+        connection = self.store._connect()
+        connection.execute("ALTER TABLE trace_decisions DROP COLUMN merged")
+        connection.close()
+        self.store._migrate_deleted()
+        self.assertEqual(sum(d["merged"] for d in self.task()["decisions"]), 2)
+
+
 class FailOpenTests(unittest.TestCase):
     """A Task Trace hook must never block the user's tool, whatever is missing."""
 

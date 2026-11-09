@@ -39,6 +39,10 @@ REVIEW_DECISIONS = 12
 WHY_LIMIT = 40  # A decision's reason, when one was actually given: a few words.
 # Product decisions are kept at topic level: past this many, the review must merge same-topic ones.
 DECISION_TOPICS = 15
+# A merged decision is the topic's conclusion in one line.
+MERGED_LIMIT = 80
+# Longer decisions get a note: a decision is one choice, not a list.
+DECISION_NOTE = 60
 PROMPT_DIR = Path(__file__).parent / "prompts"
 # Trace points kept unfolded at the end of a task, so recent context stays visible.
 KEEP_RECENT = 3
@@ -182,6 +186,12 @@ def card(connection, store, task_id, current_node=None, title_mode="ai"):
         lines.append("Needs rewriting (merged automatically; rewrite each as one short step with {\"turn\":\"n…\",\"text\":\"…\"}):")
         for node in stitched[-8:]:
             lines.append("  %s %s" % (alias(node["id"]), safe(clip(node["summary"], 60))))
+    # Decisions written as lists (often earlier merges): one line each, the merged originals keep the details.
+    wordy = [d for d in task["decisions"] if d["status"] == "accepted" and len(d["statement"]) > MERGED_LIMIT
+             and ("decision:" + d["id"]) not in task["manual_fields"]]
+    if wordy:
+        lines.append("Too long (reword each to one line of at most %d characters, the topic and its current choice: "
+                     "{\"id\":\"d…\",\"text\":\"…\"}): %s" % (MERGED_LIMIT, ", ".join(alias(d["id"]) for d in wordy[:8])))
     pending = []
     for node in task["nodes"]:
         if node["summarized_at"] or node["summary_source"] in ("manual", "fold"):
@@ -216,12 +226,13 @@ def card(connection, store, task_id, current_node=None, title_mode="ai"):
     products = _product_count(task)
     if products > DECISION_TOPICS:
         lines.append(("Merge due: %d product decisions are in force (limit %d). In this update's review, merge decisions "
-                      "on the same topic into one new decision with \"supersedes\": [all of them] — one decision per topic, "
-                      "e.g. all naming and wording choices become \"Unified app wording: …\".") % (products, DECISION_TOPICS))
+                      "on the same topic into one new decision with \"merges\": [all of them] — one decision per topic, one line "
+                      "(at most %d characters): the topic and its current choice, e.g. \"App wording: partner, sect, resource\", "
+                      "not a list of every detail (the merged originals keep them).") % (products, DECISION_TOPICS, MERGED_LIMIT))
     if due:
         lines.append(("Review due (%d turns since the last one). This update must include "
                       '"review": {"goal": "ok" or new text, "status": the whole task now (rewritten), "decisions": {every d… above: '
-                      '"keep" | "practice" | "superseded" (by a new decision in this update) | "revoke: <reason>"}}') % since)
+                      '"keep" | "practice" | "superseded" (by a new decision in this update, through supersedes or merges) | "revoke: <reason>"}}') % since)
     return "\n".join(lines), task
 
 
@@ -298,6 +309,10 @@ def lint(plan, task):
     for entry in plan["trace"] + plan.get("extra_steps", []):
         if _items(entry["summary"]) >= 3:
             notes.append('step "%s" lists several things: give each its own step (repeat "turn":"current")' % clip(entry["summary"], 40))
+    for record in plan["decisions"]:
+        if len(record["statement"]) > DECISION_NOTE:
+            notes.append('decision "%s" is long (%d characters): a decision is one choice in one line; '
+                         'reword it shorter with its d id' % (clip(record["statement"], 30), len(record["statement"])))
     goal = task.get("summary") or ""
     if re.search(r"先做|先把|后续再|之后再|(?i:\bfirst\b.*\bthen\b)|(?i:\blater\b)", goal):
         notes.append("goal contains an order or phase (%s): the goal is the outcome; approach and phases are decisions" % clip(goal, 40))
@@ -462,7 +477,7 @@ def validate(delta, task, current_node=None):
         if not isinstance(raw, dict):
             errors.append(name + " must be an object")
             continue
-        extra = set(raw) - {"id", "text", "why", "basis", "supersedes", "refines", "turn", "revoke", "rejected", "kind"}
+        extra = set(raw) - {"id", "text", "why", "basis", "supersedes", "merges", "refines", "turn", "revoke", "rejected", "kind"}
         if extra:
             errors.append(name + " has unknown fields: " + ", ".join(sorted(extra)))
         identifier = raw.get("id")
@@ -500,8 +515,9 @@ def validate(delta, task, current_node=None):
         basis = raw.get("basis")
         if basis not in DECISION_BASIS:
             errors.append(name + " basis must be user (explicitly adopted) / implemented / verified; options only discussed or suggested are not decisions")
-        supersedes, refines = [], []
-        for key, bucket in (("supersedes", supersedes), ("refines", refines)):
+        # supersedes: the choice changed. merges: same-topic decisions folded into one, nothing changed.
+        supersedes, merges, refines = [], [], []
+        for key, bucket in (("supersedes", supersedes), ("merges", merges), ("refines", refines)):
             for ref in _list(raw.get(key), name + "." + key, errors):
                 if isinstance(ref, str) and ref in batch:
                     bucket.append(batch[ref]["id"])
@@ -509,13 +525,20 @@ def validate(delta, task, current_node=None):
                 target = _resolve(ref, decisions, errors, name + "." + key)
                 if target is None:
                     continue
-                if key == "supersedes" and target["status"] != "accepted":
-                    errors.append(name + " can only supersede a decision still in force (%s was superseded or revoked)" % ref)
+                if key != "refines" and target["status"] != "accepted":
+                    errors.append(name + " can only %s a decision still in force (%s was superseded or revoked)"
+                                  % (key[:-1], ref))
                     continue
-                if key == "supersedes" and ("decision:" + target["id"]) in task["manual_fields"]:
-                    errors.append(name + " cannot supersede %s: it is fixed by the user (refines is allowed)" % ref)
+                if key != "refines" and ("decision:" + target["id"]) in task["manual_fields"]:
+                    errors.append(name + " cannot %s %s: it is fixed by the user (refines is allowed)" % (key[:-1], ref))
                     continue
                 bucket.append(target["id"])
+        # One decision replacing several is a merge too (the earlier way to write it).
+        merged = merges + (supersedes if len(supersedes) >= 2 else [])
+        if merged and text and len(text) > MERGED_LIMIT:
+            errors.append(name + " merges decisions but has %d characters (limit %d): state the topic and its current choice "
+                          "in one line, e.g. \"Wording: partner, sect, resource\"; the merged originals keep the details"
+                          % (len(text), MERGED_LIMIT))
         rejected = []
         for alt in _list(raw.get("rejected"), name + ".rejected", errors):
             if isinstance(alt, dict) and isinstance(alt.get("option"), str):
@@ -529,8 +552,8 @@ def validate(delta, task, current_node=None):
                 continue
             record = {"id": "decision_" + uuid.uuid5(uuid.NAMESPACE_URL, task["id"] + ":" + identifier).hex,
                       "category": category,
-                      "statement": text, "rationale": why, "basis": basis, "supersedes": supersedes,
-                      "refines": refines, "alternatives": rejected,
+                      "statement": text, "rationale": why, "basis": basis, "supersedes": supersedes + merges,
+                      "merged": merged, "refines": refines, "alternatives": rejected,
                       "node": _node(raw.get("turn", "current" if current_node else None), nodes, errors, name)}
             existing = next((d for d in task["decisions"] if d["id"] == record["id"]), None)
             if existing is not None:
@@ -859,18 +882,25 @@ def _apply_plan(connection, store, task, plan, timestamp, current_node, title_mo
     position = connection.execute("SELECT COALESCE(MAX(position),0) FROM trace_decisions WHERE task_id=?", (task_id,)).fetchone()[0]
     for record in plan["decisions"]:
         position += 1
+        node, created = record["node"], _node_time(connection, record["node"]) or timestamp
+        if record["merged"]:
+            # A merged topic sits where the latest of its merged decisions was, not at this turn.
+            from store import merge_place
+            place = merge_place(connection, task_id, record["merged"])
+            if place[1]:
+                node, created = place
         connection.execute("""INSERT INTO trace_decisions(id,task_id,statement,rationale,alternatives_json,evidence_json,
             supersedes_json,superseded_by,created_at,updated_at,position,basis,node_id,refines_json,category)
             VALUES (?,?,?,?,?,?,?,NULL,?,?,?,?,?,?,?)""", (
             record["id"], task_id, record["statement"], record["rationale"],
             json.dumps(record["alternatives"], ensure_ascii=False), json.dumps(_evidence(connection, record["node"]), ensure_ascii=False),
-            json.dumps(record["supersedes"]), _node_time(connection, record["node"]) or timestamp, timestamp, position,
-            record["basis"], record["node"], json.dumps(record["refines"]), record["category"]))
+            json.dumps(record["supersedes"]), created, timestamp, position,
+            record["basis"], node, json.dumps(record["refines"]), record["category"]))
         changes.setdefault("decisions", []).append(record["statement"])
     for record in plan["decisions"]:
         for previous in record["supersedes"]:
-            connection.execute("UPDATE trace_decisions SET superseded_by=?,updated_at=? WHERE id=? AND task_id=?",
-                               (record["id"], timestamp, previous, task_id))
+            connection.execute("UPDATE trace_decisions SET superseded_by=?,merged=?,updated_at=? WHERE id=? AND task_id=?",
+                               (record["id"], int(previous in record["merged"]), timestamp, previous, task_id))
     for item in plan["revoke"]:
         connection.execute("UPDATE trace_decisions SET revoked_reason=?,updated_at=? WHERE id=? AND task_id=?",
                            (item["reason"], timestamp, item["id"], task_id))

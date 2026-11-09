@@ -118,8 +118,10 @@ struct TraceDecision: Codable, Identifiable, Equatable, Sendable {
     let revokedReason: String
     /// "product" (what is built) or "practice" (a working agreement: how to test, which tools).
     let category: String
+    /// Folded into a same-topic decision (not a changed mind): listed under it, not in the path.
+    let merged: Bool
     enum CodingKeys: String, CodingKey {
-        case id, statement, rationale, alternatives, evidence, supersedes, position, status, basis, refines, category
+        case id, statement, rationale, alternatives, evidence, supersedes, position, status, basis, refines, category, merged
         case supersededBy = "superseded_by", createdAt = "created_at", updatedAt = "updated_at"
         case nodeID = "node_id", revokedReason = "revoked_reason"
     }
@@ -141,6 +143,7 @@ struct TraceDecision: Codable, Identifiable, Equatable, Sendable {
         refines = try v.decodeIfPresent([String].self, forKey: .refines) ?? []
         revokedReason = try v.decodeIfPresent(String.self, forKey: .revokedReason) ?? ""
         category = try v.decodeIfPresent(String.self, forKey: .category) ?? "product"
+        merged = try v.decodeIfPresent(Bool.self, forKey: .merged) ?? false
     }
 }
 
