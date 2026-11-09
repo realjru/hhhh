@@ -1,0 +1,19 @@
+[package]
+name = "task-trace"
+version = "0.7.0"
+edition = "2021"
+description = "Task Trace for Windows and Linux"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2", features = ["json"] }
+tauri-plugin-single-instance = "2"
+
+[profile.release]
+lto = true
+strip = true

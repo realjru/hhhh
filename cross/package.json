@@ -1,0 +1,7 @@
+{
+  "name": "task-trace-cross",
+  "private": true,
+  "version": "0.7.0",
+  "scripts": { "tauri": "tauri" },
+  "devDependencies": { "@tauri-apps/cli": "^2" }
+}

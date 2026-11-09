@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>任务脉络</title>
+<style>
+  :root { color-scheme: light dark; --bg:light-dark(#ffffff,#262626);--text:light-dark(#282828,#eeeeec);--muted:light-dark(#686868,#b5b5b1);--line:light-dark(#e1e2de,#42423f);--soft:light-dark(#f3f4f0,#30312e);--field:light-dark(#fff,#222320);--primary:light-dark(#333a2e,#dce3d4);--on-primary:light-dark(#fff,#242a20);--accent:light-dark(#38629f,#a4c3f2);--accent-bg:light-dark(#ecf2fb,#303c4c);--error:light-dark(#9c3932,#ffb5ab);--error-bg:light-dark(#fff1ef,#412d29); }
+  * { box-sizing:border-box; }
+  body { margin:0;background:var(--bg);color:var(--text);font:400 14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  main { width:100%;max-width:700px;margin:0 auto;padding:22px; }
+  h1,h2,h3,p { margin:0; }
+  h1 { font-size:20px;font-weight:500; }
+  h2 { font-size:14px;font-weight:500; }
+  button,input,select,textarea { font:inherit; }
+  button { cursor:pointer;color:var(--text);background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:7px 11px; }
+  button:hover:not(:disabled) { filter:brightness(.96); }
+  button:disabled { opacity:.55;cursor:default; }
+  button.primary { background:var(--primary);color:var(--on-primary);border-color:var(--primary); }
+  button.text-button { background:transparent;border:0;padding:2px 0;color:var(--muted);font-size:12px; }
+  a { color:var(--accent);text-underline-offset:3px; }
+  input,select,textarea { width:100%;min-width:0;border:1px solid var(--line);border-radius:7px;color:var(--text);background:var(--field);padding:8px 10px; }
+  textarea { resize:vertical;min-height:66px; }
+  input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible { outline:2px solid var(--accent);outline-offset:3px; }
+  label { display:block;font-size:12px;color:var(--muted); }
+  label > input,label > textarea,label > select { display:block;margin-top:6px; }
+  .muted { color:var(--muted); }
+  .small { font-size:12px; }
+  .top { display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:18px; }
+  .connection { font-size:11px;color:var(--muted); }
+  .controls { display:flex;gap:8px;align-items:center; }
+  .controls select { flex:1;width:0; }
+  .controls button { flex-shrink:0; }
+  .notice { margin-top:13px;font-size:12px;color:var(--muted);min-height:19px; }
+  .error { color:var(--error);background:var(--error-bg);border-radius:8px;padding:10px 12px;margin:12px 0;overflow-wrap:anywhere; }
+  .panel { margin:20px 0 0;border-top:1px solid var(--line);padding-top:20px; }
+  .empty { padding:30px 4px; }
+  .empty p { color:var(--muted);margin:8px 0 16px; }
+  .field-grid { display:grid;gap:15px; }
+  .topic { font-size:19px;font-weight:500; }
+  .row { display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap; }
+  .source-label { font-size:11px;color:var(--muted);font-weight:400;margin-left:7px; }
+  .suggestion { background:var(--soft);padding:12px;border-radius:9px;margin:12px 0 16px; }
+  .suggestion p { margin:3px 0;overflow-wrap:anywhere; }
+  .suggestion-actions { display:flex;gap:15px;margin-top:9px; }
+  .suggestion-actions button { font-size:12px; }
+  .tag-field { max-width:240px; }
+  .save-bar { display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px; }
+  .save-bar span { font-size:12px;color:var(--muted); }
+  .section { margin-top:25px; }
+  .unread { color:var(--accent);font-size:11px; }
+  .trace { list-style:none;margin:16px 0 0;padding:0; }
+  .node { border-left:1px solid var(--line);margin-left:5px;padding:0 0 19px 20px;position:relative; }
+  .node:last-child { border-left-color:transparent;padding-bottom:0; }
+  .node::before { content:"";position:absolute;left:-4px;top:8px;width:7px;height:7px;border:1px solid var(--muted);border-radius:50%;background:var(--bg); }
+  .node.permanent::before { background:var(--muted); }
+  .node-toggle { text-align:left;width:100%;border:0;border-radius:0;background:transparent;padding:0; }
+  .node-title { display:block;font-size:14px;overflow-wrap:anywhere; }
+  .node-toggle:hover:not(:disabled) .node-title { text-decoration:underline;text-underline-offset:3px; }
+  .node-meta { display:flex;flex-wrap:wrap;gap:7px;font-size:11px;color:var(--muted);margin-top:4px; }
+  .unread-badge { background:var(--accent-bg);color:var(--accent);padding:0 5px;border-radius:4px; }
+  .source-box { background:var(--soft);border:1px solid var(--line);border-radius:9px;padding:12px;margin-top:12px; }
+  .source-item + .source-item { border-top:1px solid var(--line);padding-top:12px;margin-top:12px; }
+  .source-meta { font-size:11px;color:var(--muted);overflow-wrap:anywhere; }
+  .source-item blockquote { margin:7px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere; }
+  .source-actions { display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:12px; }
+  .node-actions { margin-top:13px;padding-top:11px;border-top:1px solid var(--line);display:flex;gap:14px;flex-wrap:wrap; }
+  .empty-trace { color:var(--muted);font-size:13px;margin-top:11px; }
+  .revision { margin:22px 0 0;font-size:11px;color:var(--muted); }
+  .create-form { background:var(--soft);border-radius:9px;padding:15px;margin:14px 0 0; }
+  .create-form h2 { margin-bottom:12px; }
+  .create-form .controls { margin-top:12px;justify-content:flex-end; }
+  [hidden] { display:none !important; }
+  @media(max-width:420px) { main { padding:16px 13px; }.controls { gap:6px; }.controls button { padding:7px 9px; }.topic { font-size:17px; }.source-box { padding:10px; }.node { padding-left:16px; } }
+  @media(pointer:coarse) { button { min-height:44px; }input,textarea,select { font-size:16px; }.text-button { min-height:40px; } }
+</style>
+</head>
+<body>
+<main id="app">
+  <header class="top"><h1>任务脉络</h1><span id="connection" class="connection">正在连接…</span></header>
+  <div class="controls"><select id="task-select" aria-label="选择任务" disabled><option>正在读取任务…</option></select><button type="button" id="refresh" disabled>刷新</button><button type="button" id="new-task" disabled>新建</button></div>
+  <div id="error" class="error" role="alert" hidden></div>
+  <div id="notice" class="notice" role="status" aria-live="polite">正在连接任务服务。</div>
+  <form id="create-form" class="create-form" hidden>
+    <h2>新建任务</h2>
+    <label>主题<input id="create-title" required maxlength="200" placeholder="例如：设计任务上下文插件" autocomplete="off"></label>
+    <div class="controls"><button type="button" id="create-cancel">取消</button><button type="submit" class="primary">创建任务</button></div>
+  </form>
+  <section id="empty" class="empty" hidden><h2>还没有任务</h2><p>新建一个任务，或让 AI 为当前工作记录任务脉络。</p><button type="button" id="empty-create">新建任务</button></section>
+  <section id="disconnected" class="empty" hidden><h2>尚未连接</h2><p>请在支持此插件的客户端打开任务面板，或通过本地任务服务打开此页面。</p><button type="button" id="reconnect">重新连接</button></section>
+  <section id="task-view" class="panel" hidden>
+    <form id="task-form">
+      <label>主题<span id="title-source" class="source-label"></span><input id="title" name="title" class="topic" maxlength="200" required autocomplete="off"></label>
+      <aside id="suggestion" class="suggestion" hidden><span class="small muted">AI 主题建议</span><p id="suggested-title"></p><p id="suggested-reason" class="small muted"></p><div class="suggestion-actions"><button type="button" data-action="accept-topic">采用</button><button type="button" data-action="reject-topic">暂不更新</button></div></aside>
+      <div class="field-grid section">
+        <label class="tag-field">任务标签<input id="tag" name="tag" list="tag-options" maxlength="80" placeholder="选择或输入一个标签"><datalist id="tag-options"><option value="长期执行中"></option><option value="讨论决策中"></option><option value="分析项目中"></option></datalist></label>
+        <label>背景与目标<textarea id="summary" name="summary" rows="3" maxlength="20000" placeholder="这个任务为什么存在，希望达到什么结果？"></textarea></label>
+        <label>执行现状<textarea id="status" name="status" rows="2" maxlength="10000" placeholder="目前走到哪里，下一步是什么？"></textarea></label>
+      </div>
+      <section class="section"><div class="row"><h2>任务脉络</h2><span id="unread-count" class="unread"></span></div><ol id="trace" class="trace"></ol><p id="empty-trace" class="empty-trace" hidden>还没有进展记录。让 AI 记录一次进展、决定或里程碑，它就会出现在这里。</p></section>
+      <label class="section">个人便签<span class="source-label">留给下次的自己</span><textarea id="notes" name="notes" rows="3" maxlength="20000" placeholder="回来时，我想先看什么？"></textarea></label>
+      <div class="save-bar"><button id="save" type="submit" class="primary" disabled>保存修改</button><span id="save-status">已保存</span></div>
+    </form>
+    <p id="revision" class="revision"></p>
+  </section>
+</main>
+<script>
+(() => {
+  'use strict';
+  // Self-contained implementation of the MCP Apps JSON-RPC bridge, following
+  // https://developers.openai.com/plugins/build/app-quickstart.
+  const root=document.getElementById('app');
+  const q=selector=>root.querySelector(selector);
+  const state={transport:null,tasks:[],task:null,busy:false,loading:true,connected:false,openNodes:new Set(),drafts:new Map(),initialTaskId:null};
+  const fields=['title','tag','summary','status','notes'];
+  const pending=new Map();
+  let rpcId=0,hostOrigin=null,connectRun=0,queuedHostResult=null;
+  const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const messageOf=error=>error instanceof Error?error.message:(typeof error?.message==='string'?error.message:'请求失败，请重试。');
+  const formatDate=value=>{if(!value)return '';const date=new Date(value);return Number.isNaN(date.getTime())?'':date.toLocaleString('zh-CN',{timeZone:'Asia/Hong_Kong',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});};
+  const safeURL=value=>{try{const u=new URL(value);return u.protocol==='https:'||u.protocol==='http:'?u.href:null;}catch{return null;}};
+  function notice(value){q('#notice').textContent=value;}
+  function showError(error){q('#error').textContent=messageOf(error);q('#error').hidden=false;}
+  function clearError(){q('#error').hidden=true;q('#error').textContent='';}
+  function unwrap(result){
+    if(result?.isError){const text=(result.content??[]).filter(c=>c.type==='text').map(c=>c.text).join('\n');throw new Error(text||'服务未能完成此操作。');}
+    if(result?.structuredContent)return result.structuredContent;
+    if(result&&('task'in result||'tasks'in result))return result;
+    for(const block of result?.content??[]){if(block.type==='text'){try{const data=JSON.parse(block.text);if(data&&('task'in data||'tasks'in data))return data;}catch{}}}
+    throw new Error('服务返回了无法识别的数据。');
+  }
+  function rpcNotify(method,params){window.parent.postMessage({jsonrpc:'2.0',method,params},hostOrigin&&hostOrigin!=='null'?hostOrigin:'*');}
+  function rpcRequest(method,params,timeout=15000){
+    return new Promise((resolve,reject)=>{
+      const id=++rpcId;
+      const timer=setTimeout(()=>{pending.delete(id);reject(new Error(method==='ui/initialize'?'客户端未响应连接请求。':'请求超时。请刷新确认服务端结果后重试。'));},timeout);
+      pending.set(id,{resolve,reject,timer,method});
+      window.parent.postMessage({jsonrpc:'2.0',id,method,params},hostOrigin&&hostOrigin!=='null'?hostOrigin:'*');
+    });
+  }
+  function applyTheme(context){const theme=context?.theme;if(theme==='light'||theme==='dark')document.documentElement.style.colorScheme=theme;}
+  window.addEventListener('message',event=>{
+    if(window.parent===window||event.source!==window.parent)return;
+    if(hostOrigin&&event.origin!==hostOrigin)return;
+    const msg=event.data;if(!msg||msg.jsonrpc!=='2.0')return;
+    if(msg.id!==undefined&&pending.has(msg.id)){
+      const entry=pending.get(msg.id);pending.delete(msg.id);clearTimeout(entry.timer);
+      if(msg.error)entry.reject(new Error(msg.error.message||'客户端拒绝了请求。'));
+      else{if(entry.method==='ui/initialize')hostOrigin=event.origin;entry.resolve(msg.result);}
+      return;
+    }
+    if(msg.method==='ui/notifications/tool-input'){state.initialTaskId=msg.params?.arguments?.task_id??msg.params?.task_id??state.initialTaskId;}
+    if(msg.method==='ui/notifications/host-context-changed')applyTheme(msg.params);
+    if(msg.method==='ui/notifications/tool-result'){
+      if(!state.connected||state.busy){queuedHostResult=msg.params;return;}
+      receiveHostResult(msg.params);
+    }
+    if(msg.method==='ui/resource-teardown'&&msg.id!==undefined){window.parent.postMessage({jsonrpc:'2.0',id:msg.id,result:{}},hostOrigin&&hostOrigin!=='null'?hostOrigin:'*');}
+  });
+  function receiveHostResult(result){
+    try{const data=unwrap(result);if(!data.task&&!Array.isArray(data.tasks))return;ingest(data,{select:!state.task});render();notice('已收到新的任务数据。');}catch(error){showError(error);}
+  }
+  window.addEventListener('openai:set_globals',event=>{const globals=event.detail?.globals;if(globals?.theme)applyTheme(globals);if(globals?.toolOutput&&state.transport==='openai'){if(state.busy)queuedHostResult=globals.toolOutput;else receiveHostResult(globals.toolOutput);}});
+  async function localRequest(name,args){
+    const response=await fetch('/api/call',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,arguments:args}),signal:AbortSignal.timeout(15000)});
+    if(!response.ok){let reason='';try{const body=await response.json();reason=body.error?.message??body.error??body.message??'';}catch{}throw new Error(typeof reason==='string'&&reason?reason:`本地服务请求失败（${response.status}）。`);}
+    return response.json();
+  }
+  async function call(name,args={}){
+    let result;
+    if(state.transport==='mcp')result=await rpcRequest('tools/call',{name,arguments:args});
+    else if(state.transport==='openai')result=await window.openai.callTool(name,args);
+    else if(state.transport==='local')result=await localRequest(name,args);
+    else throw new Error('尚未连接任务服务。');
+    return unwrap(result);
+  }
+  function ingest(data,{select=false}={}){
+    if(Array.isArray(data.tasks))state.tasks=data.tasks;
+    if(data.task?.id){
+      const task=data.task;
+      const existing=state.tasks.findIndex(t=>t.id===task.id);
+      if(existing<0)state.tasks.unshift(task);else state.tasks[existing]={...state.tasks[existing],...task};
+      if(select||!state.task||state.task.id===task.id){
+        if(!state.task||state.task.id!==task.id||Number(task.revision??0)>=Number(state.task.revision??0))state.task=task;
+      }
+    }
+  }
+  function draft(){if(!state.task)return {};return state.drafts.get(state.task.id)||{};}
+  function draftValue(key){return Object.hasOwn(draft(),key)?draft()[key]:state.task?.[key]??'';}
+  function dirty(){return Object.keys(draft()).length>0;}
+  function updateControls(){
+    q('#task-select').disabled=!state.connected||state.busy||!state.tasks.length;
+    q('#refresh').disabled=!state.connected||state.busy;
+    q('#new-task').disabled=!state.connected||state.busy;
+    q('#empty-create').disabled=!state.connected||state.busy;
+    q('#save').disabled=!state.connected||state.busy||!dirty();
+    q('#save-status').textContent=state.busy?'正在处理…':dirty()?'有未保存的修改':'已保存';
+    root.querySelectorAll('#task-form input,#task-form textarea,#task-form [data-action],#create-form button,#create-form input').forEach(el=>{el.disabled=state.busy;});
+  }
+  function render(){
+    q('#connection').textContent=state.connected?(state.transport==='local'?'本地服务':'Codex 连接'):(state.loading?'正在连接…':'未连接');
+    q('#task-select').innerHTML=state.tasks.length?state.tasks.map(task=>`<option value="${escape(task.id)}">${escape(task.title)}${task.unread_count?' · '+task.unread_count+' 未读':''}</option>`).join(''):'<option value="">暂无任务</option>';
+    if(state.task)q('#task-select').value=state.task.id;
+    q('#disconnected').hidden=state.connected||state.loading;
+    q('#empty').hidden=!state.connected||!!state.task||state.loading;
+    q('#task-view').hidden=!state.task||!state.connected;
+    if(state.task){
+      const task=state.task;
+      fields.forEach(key=>{q('#'+key).value=draftValue(key);});
+      q('#title-source').textContent=task.title_source==='user'?'你已命名':task.title_source==='ai'?'AI 生成 · 可编辑':'可编辑';
+      q('#suggestion').hidden=!task.topic_suggestion;
+      q('#suggested-title').textContent=task.topic_suggestion?.title??'';
+      q('#suggested-reason').textContent=task.topic_suggestion?.reason??'';
+      const nodes=Array.isArray(task.nodes)?task.nodes:[];
+      q('#unread-count').textContent=task.unread_count?`${task.unread_count} 条未读`:'当前进展已读';
+      q('#empty-trace').hidden=nodes.length>0;
+      q('#trace').innerHTML=nodes.map(node=>{
+        const sources=Array.isArray(node.sources)?node.sources:[],unread=sources.filter(s=>!s.read).length,permanent=node.pinned||node.kind!=='progress';
+        const kind=node.kind==='decision'?'决定':node.kind==='milestone'?'里程碑':'普通进展';
+        return `<li class="node ${permanent?'permanent':''}" data-node="${escape(node.id)}"><button type="button" class="node-toggle" data-action="toggle" data-id="${escape(node.id)}" aria-expanded="${state.openNodes.has(node.id)}" aria-controls="source-${escape(node.id)}"><span class="node-title">${escape(node.summary)}</span><span class="node-meta"><span>${kind}${node.pinned?' · 已固定':permanent?' · 长期保留':''}</span><span>${escape(formatDate(node.created_at))}</span><span>${sources.length} 处来源</span>${unread?`<span class="unread-badge">${unread} 条未读</span>`:''}</span></button>
+        <div class="source-box" id="source-${escape(node.id)}" ${state.openNodes.has(node.id)?'':'hidden'}>${sources.length?sources.map(source=>{const url=safeURL(source.url);return `<div class="source-item"><div class="source-meta">${escape(formatDate(source.created_at))}${source.turn_id?' · 轮次 '+escape(source.turn_id):''}${source.chat_id?' · 对话 '+escape(source.chat_id):''}</div><blockquote>${escape(source.excerpt||'此来源未提供摘录。')}</blockquote><div class="source-actions">${url?`<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">打开来源 ↗</a>`:'<span class="muted">未提供可打开的来源链接</span>'}${source.read?'<span class="muted">已读</span>':`<button type="button" class="text-button" data-action="read-source" data-id="${escape(node.id)}" data-source="${escape(source.id)}">标为已读</button>`}</div></div>`;}).join(''):'<p class="muted small">未提供来源。</p>'}<div class="node-actions">${unread?`<button type="button" class="text-button" data-action="read-node" data-id="${escape(node.id)}">以上来源全部已读</button>`:''}<button type="button" class="text-button" data-action="pin" data-id="${escape(node.id)}">${node.pinned?'取消固定':permanent?'固定此节点':'固定为重要节点'}</button></div></div></li>`;
+      }).join('');
+      q('#revision').textContent=`版本 ${task.revision??'—'}${task.updated_at?' · 更新于 '+formatDate(task.updated_at):''}`;
+    }
+    updateControls();
+  }
+  async function loadTasks(preferredId){
+    const listing=await call('task_list');ingest(listing);
+    const id=preferredId||state.task?.id||state.initialTaskId||state.tasks[0]?.id;
+    if(id&&state.tasks.some(task=>task.id===id))ingest(await call('task_get',{task_id:id}),{select:true});
+    else if(state.tasks[0])ingest(await call('task_get',{task_id:state.tasks[0].id}),{select:true});
+    else state.task=null;
+  }
+  async function operation(work,success){
+    if(state.busy)return;
+    state.busy=true;clearError();updateControls();
+    try{await work();if(success)notice(success);}catch(error){showError(error);notice('操作未完成；你的输入已保留。');}
+    finally{state.busy=false;if(queuedHostResult){const result=queuedHostResult;queuedHostResult=null;receiveHostResult(result);}render();}
+  }
+  async function connect(){
+    const run=++connectRun;state.loading=true;state.connected=false;state.transport=null;clearError();render();notice('正在连接任务服务。');
+    try{
+      if(window.parent!==window){
+        try{const init=await rpcRequest('ui/initialize',{appInfo:{name:'task-trace',version:'0.1.0'},appCapabilities:{},protocolVersion:'2026-01-26'},1800);applyTheme(init?.hostContext);rpcNotify('ui/notifications/initialized',{});state.transport='mcp';}catch{}
+      }
+      if(!state.transport&&typeof window.openai?.callTool==='function')state.transport='openai';
+      if(!state.transport&&/^https?:$/.test(location.protocol)&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
+        const response=await fetch('/api/health',{signal:AbortSignal.timeout(2000)});const health=response.ok?await response.json():null;
+        if(health?.service==='task-trace'&&health?.version==='0.1.0')state.transport='local';
+      }
+      if(run!==connectRun)return;
+      if(!state.transport)throw new Error('未检测到可用的任务服务。');
+      state.connected=true;
+      const initial=queuedHostResult??(state.transport==='openai'?window.openai?.toolOutput:null);queuedHostResult=null;
+      if(initial){try{ingest(unwrap(initial),{select:true});}catch{}}
+      await loadTasks();notice(state.tasks.length?'任务已加载。':'已连接，可以新建任务。');
+    }catch(error){if(run!==connectRun)return;state.connected=false;showError(error);notice('尚未建立连接，未对任务数据作任何修改。');}
+    finally{if(run===connectRun){state.loading=false;render();}}
+  }
+  q('#refresh').addEventListener('click',()=>operation(()=>loadTasks(),'已刷新；未保存的输入已保留。'));
+  q('#reconnect').addEventListener('click',connect);
+  q('#task-select').addEventListener('change',event=>{const id=event.target.value;operation(async()=>{ingest(await call('task_get',{task_id:id}),{select:true});state.openNodes.clear();},'已切换任务。');});
+  const showCreate=()=>{q('#create-form').hidden=false;q('#create-title').focus();};
+  q('#new-task').addEventListener('click',showCreate);q('#empty-create').addEventListener('click',showCreate);
+  q('#create-cancel').addEventListener('click',()=>{q('#create-form').hidden=true;});
+  q('#create-form').addEventListener('submit',event=>{event.preventDefault();const title=q('#create-title').value.trim();if(!title)return;operation(async()=>{const data=await call('task_create',{title});ingest(data,{select:true});state.openNodes.clear();q('#create-title').value='';q('#create-form').hidden=true;try{ingest(await call('task_update',{task_id:data.task.id,title}));}catch(error){throw new Error('任务已创建，但主题确认尚未保存：'+messageOf(error));}},'任务已创建。');});
+  fields.forEach(key=>q('#'+key).addEventListener('input',event=>{
+    if(!state.task)return;const current={...draft()},value=event.target.value;
+    if(value===(state.task[key]??''))delete current[key];else current[key]=value;
+    state.drafts.set(state.task.id,current);updateControls();
+  }));
+  q('#task-form').addEventListener('submit',event=>{event.preventDefault();if(!state.task||!dirty())return;const taskId=state.task.id,changes={...draft()};if(Object.hasOwn(changes,'title')){changes.title=changes.title.trim();if(!changes.title){showError(new Error('主题不能为空。'));return;}}operation(async()=>{const data=await call('task_update',{task_id:taskId,...changes});state.drafts.delete(taskId);ingest(data);},'修改已保存到任务服务。');});
+  root.addEventListener('click',event=>{
+    const button=event.target.closest('[data-action]');if(!button||!state.task||state.busy)return;
+    const action=button.dataset.action,node=state.task.nodes?.find(n=>n.id===button.dataset.id),taskId=state.task.id;
+    if(action==='toggle'){if(state.openNodes.has(node.id))state.openNodes.delete(node.id);else state.openNodes.add(node.id);render();return;}
+    if(action==='read-source'||action==='read-node'){const ids=action==='read-source'?[button.dataset.source]:node.sources.filter(s=>!s.read).map(s=>s.id);operation(async()=>ingest(await call('task_mark_read',{task_id:taskId,source_ids:ids})),'阅读状态已更新；节点的重要性不变。');}
+    if(action==='pin')operation(async()=>ingest(await call('task_pin_node',{task_id:taskId,node_id:node.id,pinned:!node.pinned})),'节点固定状态已更新。');
+    if(action==='accept-topic'||action==='reject-topic')operation(async()=>{const data=await call('task_resolve_topic',{task_id:taskId,accept:action==='accept-topic'});if(action==='accept-topic'){const current={...draft()};delete current.title;state.drafts.set(taskId,current);}ingest(data);},action==='accept-topic'?'已采用主题建议。':'已保留当前主题。');
+  });
+  if(typeof ResizeObserver==='function'){
+    let lastHeight=0;
+    new ResizeObserver(()=>{const height=Math.ceil(document.documentElement.getBoundingClientRect().height);if(state.transport==='mcp'&&height!==lastHeight){lastHeight=height;rpcNotify('ui/notifications/size-changed',{height});}}).observe(root);
+  }
+  connect();
+})();
+</script>
+</body>
+</html>

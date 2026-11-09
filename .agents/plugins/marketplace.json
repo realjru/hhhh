@@ -1,0 +1,12 @@
+{
+  "name": "inspiration-local",
+  "interface": { "displayName": "Inspiration · 本地试验" },
+  "plugins": [
+    {
+      "name": "task-trace",
+      "source": { "source": "local", "path": "./plugins/task-trace" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

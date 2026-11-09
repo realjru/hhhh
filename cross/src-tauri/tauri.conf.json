@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Task Trace",
+  "version": "0.7.0",
+  "identifier": "app.tasktrace.desktop",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      { "label": "main", "title": "Task Trace", "width": 420, "height": 660, "minWidth": 340, "minHeight": 320 }
+    ],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi", "appimage", "deb"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "resources": {
+      "resources/companion/": "companion/",
+      "resources/python/": "python/",
+      "resources/bin/": "bin/"
+    },
+    "shortDescription": "Local task cards for AI coding sessions",
+    "longDescription": "Task Trace lists your AI coding sessions across tools and lets each session's AI keep a short task card: goal, status, next step, decisions and path."
+  }
+}

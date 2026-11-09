@@ -1,0 +1,23 @@
+{
+  "sessions": {
+    "ses_a": {"id": "ses_a", "directory": "/work/project-a", "time": {"created": 1792790000000}},
+    "ses_b": {"id": "ses_b", "directory": "/work/project-b", "time": {"created": 1792790000000}},
+    "ses_child": {"id": "ses_child", "parentID": "ses_a", "directory": "/work/child", "time": {"created": 1792790001000}}
+  },
+  "messages": {
+    "ses_a": [
+      {"info": {"id": "msg_user_a", "sessionID": "ses_a", "role": "user", "time": {"created": 1792790001000}}, "parts": [{"type": "text", "text": "Inspect project A."}]},
+      {"info": {"id": "msg_work_a", "sessionID": "ses_a", "role": "assistant", "parentID": "msg_user_a", "time": {"created": 1792790001100, "completed": 1792790001200}}, "parts": [{"type": "text", "text": "Inspecting the files."}]},
+      {"info": {"id": "msg_final_a", "sessionID": "ses_a", "role": "assistant", "parentID": "msg_user_a", "time": {"created": 1792790001300, "completed": 1792790001400}}, "parts": [{"type": "reasoning", "text": "Do not capture reasoning."}, {"type": "text", "text": "Project A checks passed."}]},
+      {"info": {"id": "msg_compact_a", "sessionID": "ses_a", "role": "assistant", "parentID": "msg_user_a", "summary": true, "time": {"created": 1792790001500, "completed": 1792790001600}}, "parts": [{"type": "text", "text": "Internal compaction summary."}]}
+    ],
+    "ses_b": [
+      {"info": {"id": "msg_user_b", "sessionID": "ses_b", "role": "user", "time": {"created": 1792790001000}}, "parts": [{"type": "text", "text": "Inspect project B."}]},
+      {"info": {"id": "msg_final_b", "sessionID": "ses_b", "role": "assistant", "parentID": "msg_user_b", "time": {"created": 1792790001300, "completed": 1792790001400}}, "parts": [{"type": "text", "text": "Project B needs a decision."}]}
+    ],
+    "ses_child": [
+      {"info": {"id": "msg_user_child", "sessionID": "ses_child", "role": "user", "time": {"created": 1792790002000}}, "parts": [{"type": "text", "text": "Check one dependency."}]},
+      {"info": {"id": "msg_final_child", "sessionID": "ses_child", "role": "assistant", "parentID": "msg_user_child", "time": {"created": 1792790003000, "completed": 1792790004000}}, "parts": [{"type": "text", "text": "Dependency checked."}]}
+    ]
+  }
+}

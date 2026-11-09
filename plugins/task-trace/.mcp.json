@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "task_trace": {
+      "command": "python3",
+      "args": ["${PLUGIN_ROOT}/server.py"],
+      "cwd": "${PLUGIN_ROOT}"
+    }
+  }
+}

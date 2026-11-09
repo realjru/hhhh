@@ -1,0 +1,101 @@
+# Build Task Trace and attach it to a GitHub release. Push a tag like v0.7.0 (or run it by hand).
+# The MVP ships macOS only; the Windows/Linux build (cross/) runs only when started by hand with "cross" checked.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      cross:
+        description: "Also build Windows and Linux (not released yet)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the app, DMG, ZIP and Homebrew cask
+        run: sh scripts/package-release.sh --url-base "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/task-trace.rb
+
+  cross:
+    if: github.event_name == 'workflow_dispatch' && inputs.cross
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            files: |
+              cross/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+              cross/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            files: |
+              cross/src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage
+              cross/src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/deb/*.deb
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Backend tests
+        working-directory: plugins/task-trace
+        continue-on-error: ${{ runner.os == 'Windows' }}  # Not yet verified on Windows; see the log.
+        run: python -m unittest discover -s tests
+      - name: Bundle the backend, hook launcher and Python
+        run: python cross/prepare.py --target ${{ matrix.target }}
+      - name: Build the installers
+        working-directory: cross
+        run: |
+          npm ci || npm install
+          npx tauri build --target ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: ${{ matrix.files }}
+
+  release:
+    needs: [macos, cross]
+    if: ${{ !cancelled() && needs.macos.result == 'success' && needs.cross.result != 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Checksums
+        working-directory: out
+        run: find . -type f ! -name '*.rb' -printf '%P\n' | sort | xargs sha256sum > SHA256SUMS && cat SHA256SUMS
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
+        run: |
+          gh release create "$TAG" out/* --repo "${{ github.repository }}" --title "Task Trace $TAG" \
+            --notes "macOS 14+: download Task-Trace-*.dmg. The app is not signed: the first time, right-click it in Applications and choose Open. See README for details." \
+            $([ "${{ github.ref_type }}" = tag ] || echo --prerelease)

@@ -1,0 +1,14 @@
+[package]
+name = "tasktrace-hook"
+version = "0.7.0"
+edition = "2021"
+description = "Fail-open launcher for Task Trace hooks (Windows/Linux)"
+
+[[bin]]
+name = "tasktrace-hook"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true

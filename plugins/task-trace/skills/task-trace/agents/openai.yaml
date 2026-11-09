@@ -1,0 +1,4 @@
+interface:
+  display_name: "任务脉络"
+  short_description: "保存任务背景、当前进展、重要决定和便签，方便切回任务时恢复上下文"
+  default_prompt: "使用 $task-trace 保存当前任务的背景、目标和本轮进展，然后打开任务面板。"
