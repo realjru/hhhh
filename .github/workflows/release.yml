@@ -21,7 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build the app, DMG, ZIP and Homebrew cask
-        run: sh scripts/package-release.sh --url-base "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}"
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
+        run: sh scripts/package-release.sh --url-base "https://github.com/${{ github.repository }}/releases/download/$TAG"
       - uses: actions/upload-artifact@v4
         with:
           name: macos
@@ -90,7 +92,10 @@ jobs:
           merge-multiple: true
       - name: Checksums
         working-directory: out
-        run: find . -type f ! -name '*.rb' -printf '%P\n' | sort | xargs sha256sum > SHA256SUMS && cat SHA256SUMS
+        run: |
+          rm -f SHA256SUMS
+          find . -type f ! -name '*.rb' -printf '%P\n' | sort | xargs -d '\n' sha256sum > ../SHA256SUMS
+          mv ../SHA256SUMS SHA256SUMS && cat SHA256SUMS
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
