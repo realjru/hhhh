@@ -30,7 +30,7 @@ Task Trace 自己不启动任何模型。任务卡只有两种来源：被监听
 ### 方式一：下载应用（推荐）
 
 1. 从 Releases 下载 `Task-Trace-<版本>.dmg`（或 `.zip`），把 Task Trace 拖进“应用程序”。
-2. 应用没有用 Apple 开发者证书签名。第一次打开时如果 macOS 提示“无法验证开发者”，在“应用程序”里**右键 Task Trace → 打开 → 打开**；之后就能正常打开。也可以在“系统设置 → 隐私与安全性”里点“仍要打开”。
+2. 第一次打开时如果 macOS 提示“无法验证开发者”，在“应用程序”里**右键 Task Trace → 打开 → 打开**；之后就能正常打开。也可以在“系统设置 → 隐私与安全性”里点“仍要打开”。
 
 ### 方式二：Homebrew
 
@@ -38,8 +38,6 @@ Task Trace 自己不启动任何模型。任务卡只有两种来源：被监听
 brew tap <OWNER>/tap
 brew install --cask --no-quarantine task-trace
 ```
-
-`--no-quarantine` 让 macOS 不拦截这个未签名的应用；不加的话，第一次打开同样右键 → 打开。
 
 ### 方式三：从源码构建
 
