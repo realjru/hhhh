@@ -56,5 +56,6 @@ TASK_TRACE_SWIFT_SDK=${TASK_TRACE_SWIFT_SDK:-/Library/Developer/CommandLineTools
 xcrun swiftc -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macos14.0" \
   -sdk "$TASK_TRACE_SWIFT_SDK" \
   "$ROOT/desktop/Sources/TaskTraceDesktop/CompanionModel.swift" \
+  "$ROOT/desktop/Sources/TaskTraceDesktop/Localization.swift" \
   "$TASK_TRACE_SWIFT_TEST_DIR/Harness.swift" -o "$TASK_TRACE_SWIFT_TEST_DIR/client-tests"
 "$TASK_TRACE_SWIFT_TEST_DIR/client-tests"

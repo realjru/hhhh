@@ -1,7 +1,7 @@
 #!/bin/sh
 # Package Task Trace for download: a universal (Apple silicon + Intel) app as a DMG and a ZIP,
-# plus a Homebrew cask that points at them. The app is not signed with a Developer ID; the
-# first launch must go through right-click → Open (README explains it).
+# plus a Homebrew cask that points at them. The app is not notarized; the first launch needs
+# Open Anyway in System Settings (README explains it).
 #
 #   sh scripts/package-release.sh [--url-base https://github.com/OWNER/REPO/releases/download/vVERSION]
 #
@@ -52,9 +52,10 @@ cask "task-trace" do
   zap trash: "~/Library/Application Support/TaskTrace"
 
   caveats <<~CAVEATS
-    Task Trace is not signed with an Apple Developer ID.
-    If macOS refuses to open it, right-click Task Trace in Applications and choose Open,
-    or install with: brew install --cask --no-quarantine task-trace
+    If macOS says it can't verify the developer the first time you open Task Trace:
+    macOS 15 and later: open it once, then choose System Settings → Privacy & Security → Open Anyway.
+    macOS 14: right-click Task Trace in Applications and choose Open.
+    Or run: xattr -dr com.apple.quarantine "/Applications/Task Trace.app"
     Before removing it, use Settings → Storage → Uninstall Task Trace to take its hooks out of your AI tools.
   CAVEATS
 end

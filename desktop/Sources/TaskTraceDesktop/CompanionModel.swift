@@ -457,7 +457,7 @@ struct AISettings: Codable, Equatable, Sendable {
         titleMode = try values.decodeIfPresent(String.self, forKey: .titleMode) ?? "ai"
         summaryMode = try values.decodeIfPresent(String.self, forKey: .summaryMode) ?? "harness"
         backgroundRunner = try values.decodeIfPresent(String.self, forKey: .backgroundRunner) ?? "auto"
-        scope = try values.decodeIfPresent(String.self, forKey: .scope) ?? "pinned"
+        scope = try values.decodeIfPresent(String.self, forKey: .scope) ?? "all"
         language = try values.decodeIfPresent(String.self, forKey: .language) ?? ""
     }
 }
@@ -534,7 +534,7 @@ struct AIState: Decodable, Equatable, Sendable {
         titleMode = try values.decodeIfPresent(String.self, forKey: .titleMode) ?? "ai"
         summaryMode = try values.decodeIfPresent(String.self, forKey: .summaryMode) ?? "harness"
         backgroundRunner = try values.decodeIfPresent(String.self, forKey: .backgroundRunner) ?? "auto"
-        scope = try values.decodeIfPresent(String.self, forKey: .scope) ?? "pinned"
+        scope = try values.decodeIfPresent(String.self, forKey: .scope) ?? "all"
         language = try values.decodeIfPresent(String.self, forKey: .language) ?? ""
     }
 }

@@ -214,7 +214,7 @@ final class CompanionClientTests: XCTestCase {
         XCTAssertEqual(fresh.ai.settings, AISettings(enabled: true, titleMode: "session", summaryMode: "background"))
         let encoded = try JSONEncoder().encode(fresh.ai.settings)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
-        XCTAssertEqual(Set(object.keys), ["enabled", "title_mode", "summary_mode"])
+        XCTAssertEqual(Set(object.keys), ["enabled", "title_mode", "summary_mode", "background_runner", "scope", "language"])
         XCTAssertEqual(object["title_mode"] as? String, "session")
         XCTAssertEqual(object["summary_mode"] as? String, "background")
     }
@@ -230,7 +230,8 @@ final class CompanionClientTests: XCTestCase {
             let body = try requestJSON(request)
             XCTAssertEqual(Set(body.keys), ["capture", "ai"])
             let postedAI = try XCTUnwrap(body["ai"] as? [String: Any])
-            XCTAssertEqual(Set(postedAI.keys), ["enabled", "title_mode", "summary_mode"])
+            // The whole AI section is posted, so language and scope are never dropped.
+            XCTAssertEqual(Set(postedAI.keys), ["enabled", "title_mode", "summary_mode", "background_runner", "scope", "language"])
             XCTAssertEqual(postedAI["enabled"] as? Bool, false)
             XCTAssertEqual(postedAI["title_mode"] as? String, "session")
             XCTAssertEqual(postedAI["summary_mode"] as? String, "background")
@@ -359,8 +360,13 @@ final class CompanionClientTests: XCTestCase {
         let suite = "TaskTraceTests." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        defaults.set("task_test", forKey: "tasktrace.selectedTaskID")
-        let stateResponse = json(state())
+        defaults.set(["task_test"], forKey: "tasktrace.openTaskIDs")
+        // A language is already chosen, so no first-launch settings save races the refresh.
+        var stateValue = state()
+        var aiValue = try XCTUnwrap(stateValue["ai"] as? [String: Any])
+        aiValue["language"] = "zh"
+        stateValue["ai"] = aiValue
+        let stateResponse = json(stateValue)
         let taskResponse = toolReply(task())
         MockCompanionURLProtocol.setHandler { [self] request in
             if request.url?.path == "/api/state" { return .init(status: 200, data: stateResponse) }
@@ -371,24 +377,24 @@ final class CompanionClientTests: XCTestCase {
         let model = CompanionModel(client: client, defaults: defaults)
         await model.refresh()
         XCTAssertTrue(model.isConnected)
-        XCTAssertEqual(model.selectedTask?.id, "task_test")
-        XCTAssertEqual(model.selectedTask?.nodes.first?.sources.first?.read, false)
+        XCTAssertEqual(model.details["task_test"]?.id, "task_test")
+        XCTAssertEqual(model.details["task_test"]?.nodes.first?.sources.first?.read, false)
         MockCompanionURLProtocol.setHandler { _ in throw URLError(.cannotConnectToHost) }
         await model.refresh()
         XCTAssertFalse(model.isConnected)
         XCTAssertNotNil(model.errorMessage)
-        XCTAssertEqual(model.selectedTask?.notes, "个人便签")
+        XCTAssertEqual(model.details["task_test"]?.notes, "个人便签")
         XCTAssertEqual(model.tasks.count, 1)
         MockCompanionURLProtocol.setHandler { request in .init(status: 200, data: request.url?.path == "/api/state" ? stateResponse : taskResponse) }
         await model.refresh()
         XCTAssertTrue(model.isConnected)
         XCTAssertNil(model.errorMessage)
         let reopened = CompanionModel(client: client, defaults: defaults)
-        XCTAssertEqual(reopened.selectedTaskID, "task_test")
+        XCTAssertTrue(reopened.isOpen("task_test"))
     }
 
     @MainActor
-    func testSlowPreviousSelectionCannotReplaceNewSelection() async throws {
+    func testSlowEarlierOpenCannotOverwriteALaterOne() async throws {
         let suite = "TaskTraceTests." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -403,9 +409,10 @@ final class CompanionClientTests: XCTestCase {
         try await Task.sleep(nanoseconds: 20_000_000)
         await model.selectTask("task_second")
         await oldRequest.value
-        XCTAssertEqual(model.selectedTaskID, "task_second")
-        XCTAssertEqual(model.selectedTask?.id, "task_second")
-        XCTAssertEqual(defaults.string(forKey: "tasktrace.selectedTaskID"), "task_second")
+        // Several cards can be open; the slow, older reply must not land over the newer one.
+        XCTAssertTrue(model.isOpen("task_first") && model.isOpen("task_second"))
+        XCTAssertEqual(model.details["task_second"]?.id, "task_second")
+        XCTAssertEqual(Set(defaults.stringArray(forKey: "tasktrace.openTaskIDs") ?? []), ["task_first", "task_second"])
         XCTAssertFalse(model.isLoading)
     }
 }

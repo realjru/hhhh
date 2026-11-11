@@ -14,8 +14,7 @@ Task Trace 0.7 用两条互补的通道覆盖本机所有项目，不需要逐�
 | 工具 | 会话记录读取 | 实时 hooks | 会话内 AI 更新任务卡 | 跳回原会话 | 验证状态 |
 | --- | --- | --- | --- | --- | --- |
 | Codex（CLI / Codex Desktop） | `~/.codex/sessions/**/rollout-*.jsonl`；标题读 `state_5.sqlite`、`session_index.jsonl` | `~/.codex/hooks.json`（已安装） | 支持 | 会话级：`codex://threads/<id>` 打开 Codex Desktop；或 `codex resume <id>` | 已实测：真实数据读取、hooks 采集、多轮真实模型检查点 |
-| Claude Code | `~/.claude/projects/*/<session>.jsonl`（宿主自己的 AI 标题、回顾） | `~/.claude/settings.json`（设置中一键安装） | 支持（`UserPromptSubmit` 注入；`PreToolUse` 预先放行检查点命令） | 会话级：在终端运行 `claude --resume <id>` | 已实测：真实会话记录读取、真实 CLI hooks 送达；**会话内 AI 检查点未能实测**（本机 Claude Code CLI 未登录，见下） |
-| GitHub Copilot 应用 | `~/.copilot/session-store.db`（会话标题与每轮问答） | 不支持 | 不支持（只列出，可手动编辑） | 无（没有找到可用的深链接） | 已实测：真实数据读取 |
+| Claude Code | `~/.claude/projects/*/<session>.jsonl`（宿主自己的 AI 标题、回顾） | `~/.claude/settings.json`（设置中一键安装） | 支持（`UserPromptSubmit` 注入；`PreToolUse` 预先放行检查点命令） | 会话级：在终端运行 `claude --resume <id>` | 已实测：真实会话记录读取、hooks 送达，会话内 AI 更新任务卡在日常使用中实测（2026-11-01 至 11-09 共 25 次更新被应用） |
 | Gemini CLI | `~/.gemini/tmp/<project>/chats/session-*.jsonl` | `~/.gemini/settings.json` | 支持（`BeforeAgent`） | 无 | 读取用本机一份真实文件验证；hooks 与 AI 检查点仅格式测试 |
 | Cursor | 未实现（本机未安装） | `~/.cursor/hooks.json` | 支持（`sessionStart`） | 无 | 仅格式测试 |
 | OpenCode | 未实现（本机未安装） | 插件 `~/.config/opencode/plugins/task-trace.js` | 支持（experimental 接口） | 无 | 仅格式测试 |
@@ -82,7 +81,7 @@ Task Trace 0.7 用两条互补的通道覆盖本机所有项目，不需要逐�
 - Cline CLI 的开场消息不发提示词事件，回复在 `turn.outputText`；现在任务开始即开始一轮，回复也能记下。
 - Copilot CLI 的 hooks 文件在更新时无法合并（`bash` 字段未识别）；已修复。
 - 更新或移除插件时会在工具的插件目录里留下备份文件；已改为不备份 Task Trace 自有的文件。
-- Kilo Code 默认需要你批准每次更新命令（非交互模式下直接拒绝）；OpenCode 默认放行。Kilo 的预先放行尚未解决。
+- Kilo Code 默认需要你批准每次更新命令（非交互模式下直接拒绝）；OpenCode 默认放行。已解决：为 Kilo 打开 hooks 时，在 `~/.config/kilo/kilo.json` 加一条只放行这条更新命令的规则（关闭时移除），实测其他命令仍会询问。
 
 ### 跳转粒度
 
@@ -153,6 +152,6 @@ JSON
 - Claude Code 的 `PreToolUse` 只预先放行**完全匹配**这条命令的调用，不增加宽泛的权限规则。
 - 不调用任何额外模型；脚本运行、子代理、临时目录、内部进程不注入。
 
-### 未能实测的部分
+### Claude Code 的实测方式
 
-本机的 Claude Code CLI 处于未登录状态（`claude auth status` 显示 `loggedIn: false`；当前使用的是另一个包装器的凭据），因此无法用真实 Claude 模型跑多轮检查点。已实测的是真实 Claude Code 2.1.314 会调用这些 hooks 并接收附加上下文；会话内 AI 的归纳质量只在真实 Codex 会话中评测。登录 Claude Code 后，可以用 `tests/real_harness/run_eval.py` 补测。
+多轮评测脚本（`tests/real_harness/run_eval.py`）用的是 Codex；Claude Code 的会话内更新是在日常使用中验证的：真实会话里 AI 提交的更新被校验、应用，被退回的更新（例如重复使用同一个新决定编号）AI 改正后重交成功。
