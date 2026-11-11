@@ -2,54 +2,62 @@
 
 [中文](README.md) | English
 
-Pick up where you left off when you jump between AI coding tools, projects and sessions.
+**Running several AI coding tasks at once? Switch back to any of them and know where it stands in seconds.**
 
-Task Trace is a macOS menu bar app. It lists the sessions of every AI coding tool on your Mac as tasks, each with a card that answers three questions: **why, how far along, and what's next**. The card is kept up to date by **the AI already working in that session**. Task Trace never starts a model of its own, never goes online, and keeps everything on your Mac.
+Task Trace is a macOS menu bar app (macOS 14 or later). It puts the sessions of every AI coding tool on your Mac in one list and keeps a task card for each. The AI working in that session keeps its card up to date; Task Trace never starts a model of its own, never goes online, and keeps everything on your Mac.
 
-- **Every tool in one place**: Codex, Claude Code, Gemini CLI, Qwen Code, OpenCode and 11 more show up once their hooks are installed. Nothing to configure per project.
-- **Cards that follow the conversation**: goal, status, next step, decisions still in force, and the path so far. The AI submits one update before each reply, and code checks its format and rules.
-- **You have the last word**: double-click anything to edit it. What you change is locked, and the AI no longer rewrites it.
+## Why
 
-macOS only for now (macOS 14 or later, Apple silicon and Intel).
+With AI doing the coding, it's normal to have several things going at once: one session fixing a bug, another refactoring a different project, a third cleaning up docs. While one AI works you look at another, and when you switch back you first have to rebuild that task's context:
 
-<p align="center"><img src="docs/images/task-trace-en.png" width="400" alt="Task Trace window: a pinned task expanded with goal, status, next step and path; other sessions grouped by tool below"></p>
+- What was this for?
+- How far did it get, and was that verified?
+- What did we decide, and what changed since?
+- Is it waiting on me, or still running?
 
-<p align="center"><sub>All tasks in the screenshot are demo data</sub></p>
+The answers are buried in long chat logs, and you dig through them on every switch. The more tasks you run at once, the more time goes into remembering.
 
-## Features
+Task Trace puts the answers to those questions on one card per session. When you switch back to a task, the card is all you need to read.
 
-**Task list**
+## Switching back to a task
 
-- Pinned tasks on top, the rest grouped by tool. Search, or filter by project and tool.
-- One status tag per task, the most urgent one: Needs approval, Needs answer, Failed, Working (with the number of subtasks), Your call, New reply, Interrupted, Quiet N min, and so on.
-- "N new" marks new progress; opening the card marks it read.
-- Scripted runs (`codex exec`, `claude -p`), sub-agents, sessions in scratch folders and empty sessions are hidden by default (not deleted); show them from the bottom of the list.
+<p align="center"><img src="docs/images/task-trace-en.png" width="400" alt="Task Trace window: the open task shows its goal, status, next step and path; below, the other tasks in flight are grouped by tool, each with its status"></p>
 
-**Task card**
+<p align="center"><sub>Demo data: six tasks in flight. The open one is waiting for your decision; among the others, one needs an approval, one has a new reply, and one is still running.</sub></p>
 
-- **Goal / Status / Next step**: the status describes where the whole task stands, not what this turn did. When the next step waits on you, the list shows "Your call".
-- **Path**: a timeline like git log. Dot colors mark the kind: orange for decisions, green for milestones, purple for changes of direction, red for problems or rework, gray for ordinary progress, and a hollow blue ring for new progress not yet summarized.
-  - Only the latest rows show by default; earlier ones fold into "Show N earlier points", and finished phases collapse into one row.
-  - A decision that changed is struck through with "→ Now: …". Same-topic decisions merged into one show "Merged from N"; click to see the originals.
-  - Click a point to read what was said in that turn.
-- **Agreements**: working agreements (how to test, which tools to use) sit behind "N agreements" at the top right of the path.
-- **Note**: yours alone.
-- **Back to the session**: Codex sessions open in Codex Desktop, or copy the `codex resume` command; Claude Code sessions resume in Terminal. Tools only offer links to a session, never to a single message.
+**First, see what needs you.** Sessions from every AI tool (Codex, Claude Code, Gemini CLI and 13 more) share one list: pinned tasks on top, the rest grouped by tool, with search and filters. Each task shows only its most urgent status: Needs approval, Needs answer, Your call, Failed, New reply, Working… "N new" marks new progress, and opening the card marks it read.
 
-**Editing and locking**
+**Then open the card.** Each part of it answers one question:
 
-Double-click the name, goal, status, next step, a path point or a decision to edit it in place. Edited text is locked; hover to see the lock and unlock it to hand it back to the AI. Right-click to copy, delete, or fold the path before a point.
+| You want to know | Look at |
+| --- | --- |
+| What is this for? | **Goal** |
+| How far along is it? | **Status**: where the whole task stands, not what the last turn did |
+| What's next, and who is it waiting on? | **Next step**; when it waits on you, the list says "Your call" |
+| What did we decide? | **Decisions** still in force. A changed decision is struck through with "→ Now: …"; same-topic decisions are merged into one, marked "Merged from N" |
+| How did it get here? | **Path**: milestones, changes of direction and problems in order; older points and finished phases fold away |
+| How do we test here, which tools? | **Agreements**, behind "N agreements" at the top right of the path |
 
-## How it works
+Dots on the path: orange for decisions, green for milestones, purple for changes of direction, red for problems or rework, gray for ordinary progress, and a hollow blue ring for new progress not yet summarized.
 
-1. **Capture**: once you turn on hooks for a tool in Settings, it tells Task Trace when a session starts, when you send a message, when it runs a tool and when it finishes a reply.
-2. **Card in**: every time you send a message, the hooks give the current AI this session's task card and the update rules as extra context.
-3. **Update out**: before its final reply, the AI runs one command that submits what changed this turn (new decisions, path points, status…).
-4. **Checked by code**: an update that breaks the rules is sent back with the reason, and the AI fixes and resubmits it. For example:
+**Dig deeper only when you need to.** Click a point on the path to read what you and the AI said in that turn. Or go straight back to the session: Codex sessions open in Codex Desktop, or copy the `codex resume` command; Claude Code sessions resume in Terminal. Tools only offer links to a session, never to a single message.
+
+Each card also has a **note** that only you can write. Scripted runs (`codex exec`, `claude -p`), sub-agents, sessions in scratch folders and empty sessions are hidden by default (not deleted), so the list holds only real tasks.
+
+## Who writes the card
+
+The one that knows best what just happened is the AI working in that session, so it updates the card. No second model re-reads your chats:
+
+1. Once you turn on hooks for an AI tool in Settings, it tells Task Trace when a session starts, when you send a message, when it runs a tool and when it finishes a reply.
+2. Every time you send a message, the hooks give the AI this session's task card and the update rules as extra context.
+3. Before its reply, the AI runs one command that submits what changed this turn.
+4. Code checks the update; one that breaks the rules is sent back with the reason, and the AI fixes and resubmits it. For example:
    - only choices you adopted, implemented or verified count as decisions, not options still under discussion;
    - a change of mind must reference and replace the old decision, which is kept;
    - when decisions pile up they must be merged by topic, each merged decision in one line;
    - the AI cannot change what you locked.
+
+**You have the last word.** Double-click the name, goal, status, next step, a path point or a decision to edit it. Edited text is locked and the AI no longer rewrites it; hover to see the lock and unlock it to hand it back to the AI.
 
 Worth knowing:
 
