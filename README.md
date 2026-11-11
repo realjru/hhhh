@@ -173,7 +173,7 @@ python3 tests/real_harness/run_eval.py --out .runtime/eval/<新目录>   # 真�
 sh scripts/package-release.sh --url-base <Releases 下载地址>        # DMG、ZIP、Homebrew cask，输出到 dist/
 ```
 
-- 推送 `v*` 标签后，GitHub Actions 会构建并发布 macOS 安装包（`.github/workflows/release.yml`）。
+- 推送 `v*` 标签后，GitHub Actions 会构建并发布 macOS 安装包（`.github/workflows/release.yml`）；之后运行 `sh scripts/publish-cask.sh <标签>`，把新的 cask 更新到 Homebrew tap（[realjru/homebrew-tap](https://github.com/realjru/homebrew-tap)）。
 - 代码结构：`plugins/task-trace/` 是 Python 后台服务与 hooks，`desktop/` 是 macOS 应用（Swift），`cross/` 是尚未发布的 Windows / Linux 版（见[说明](docs/cross-platform.md)）。
 - 其他文档：[应用与后台服务](docs/desktop.md)（结构、文件位置、排障、截图用的演示数据）、[接入说明](docs/harnesses.md)、[归纳契约](docs/summary-contract.md)、[事件协议](docs/event-protocol.md)。
 

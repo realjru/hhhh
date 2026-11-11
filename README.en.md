@@ -173,7 +173,7 @@ python3 tests/real_harness/run_eval.py --out .runtime/eval/<new folder>   # mult
 sh scripts/package-release.sh --url-base <release download URL>        # DMG, ZIP and Homebrew cask in dist/
 ```
 
-- Pushing a `v*` tag builds and publishes the macOS packages through GitHub Actions (`.github/workflows/release.yml`).
+- Pushing a `v*` tag builds and publishes the macOS packages through GitHub Actions (`.github/workflows/release.yml`); then `sh scripts/publish-cask.sh <tag>` updates the Homebrew tap ([realjru/homebrew-tap](https://github.com/realjru/homebrew-tap)).
 - Layout: `plugins/task-trace/` is the Python service and hooks, `desktop/` the macOS app (Swift), `cross/` the unreleased Windows / Linux version ([notes](docs/cross-platform.md)).
 - More documentation (Chinese): [app and service](docs/desktop.md) (structure, file locations, troubleshooting, demo data for screenshots), [integration notes](docs/harnesses.md), [summary contract](docs/summary-contract.md), [event protocol](docs/event-protocol.md).
 

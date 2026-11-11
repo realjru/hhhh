@@ -56,6 +56,7 @@ sh scripts/package-release.sh --url-base https://github.com/realjru/task-trace/r
 - 产物是 ad hoc 签名，没有公证。
 - `install-desktop.sh` 不修改 hooks，也不改工具的信任状态。遇到同名的其他应用、符号链接或正在运行的目标应用时会停下，不会结束进程或覆盖文件。
 - `package-release.sh` 生成通用二进制的 DMG、ZIP、Homebrew cask 和校验值，放在 `dist/`。推送 `v*` 标签时，GitHub Actions 会自动运行它并发布。
+- 发布后运行 `sh scripts/publish-cask.sh <标签>`：从这个版本的 Release 取出 cask，核对它指向的是这个版本，再提交到 `realjru/homebrew-tap`。它用本机的 `gh` 登录，不在 GitHub 上存放任何令牌；重复运行不会产生新提交。
 
 ## 测试
 
