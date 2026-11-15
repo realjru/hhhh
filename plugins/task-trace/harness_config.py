@@ -101,6 +101,11 @@ def collector_command(harness, collector=None, python=None, format=None):
     return command
 
 
+# Tools whose PreToolUse hook pre-approves exactly the card update command (their shell tool is "Bash"):
+# without it they ask on every turn. Claude Code also reports questions to the person.
+CHECKPOINT_APPROVAL = {"claude-code": "Bash|AskUserQuestion", "codebuddy": "Bash"}
+
+
 def definitions(harness, collector=None, python=None, format=None):
     format = payload_format(harness, format)
     command = collector_command(harness, collector, python, format)
@@ -115,7 +120,7 @@ def definitions(harness, collector=None, python=None, format=None):
         # Tool results are read from Claude Code's own transcript, so the
         # per-tool hooks are reduced to the one needed for checkpoints.
         events = [name for name in events if name != "PostToolUse"]
-        if harness != "claude-code":
+        if harness not in CHECKPOINT_APPROVAL:
             # Their shell tool has another name, and a hook on every tool call costs
             # a process start; checkpoints fall back to the script writing directly.
             events = [name for name in events if name != "PreToolUse"]
@@ -123,7 +128,7 @@ def definitions(harness, collector=None, python=None, format=None):
     for name in events:
         group = {"hooks": [{"type": "command", "command": command, "timeout": 3, "statusMessage": MARKER}]}
         if format == "claude-code" and name == "PreToolUse":
-            group["matcher"] = "Bash|AskUserQuestion"  # checkpoint commands; questions to the person
+            group["matcher"] = CHECKPOINT_APPROVAL[harness]
         result[name] = [group]
     return result
 
@@ -355,6 +360,13 @@ def _configure_whole(destination, harness, collector, python, format, apply):
         if apply and changed:
             _replace(destination, old, content, backup_old=False)
     else:
+        for directory in extra_harnesses.retired_directories(harness):
+            for name in spec["events"]:
+                old_path = directory / name
+                if old_path.is_file() and extra_harnesses.owns(old_path.read_text(errors="replace"), harness):
+                    changed = True
+                    if apply:
+                        old_path.unlink()  # A folder Task Trace no longer supports for this tool.
         for directory in extra_harnesses.directories(harness):
             for name, text in desired.items():
                 path = directory / name
@@ -364,8 +376,16 @@ def _configure_whole(destination, harness, collector, python, format, apply):
                 if current != text:
                     changed = True
                     if apply:
-                        _replace(path, current.encode("utf-8") if current is not None else None, text.encode("utf-8"))
+                        # Entirely Task Trace's own script: no backup next to the tool's hooks.
+                        _replace(path, current.encode("utf-8") if current is not None else None, text.encode("utf-8"),
+                                 backup_old=False)
                         path.chmod(0o755)
+                if apply:
+                    # Earlier versions did back these up; remove those copies of our own scripts.
+                    for stale in directory.glob(name + ".task-trace-backup-*"):
+                        if stale.is_file() and extra_harnesses.owns(stale.read_text(errors="replace"), harness):
+                            stale.unlink()
+                            changed = True
     return {"harness": harness, "destination": str(destination), "changed": changed, "applied": bool(apply), "backup": None}
 
 
@@ -373,7 +393,8 @@ def _unconfigure_whole(destination, harness, apply):
     import extra_harnesses
     spec = extra_harnesses.SPECS[harness]
     targets = [destination] if spec["shape"] == "list" else [
-        directory / name for directory in extra_harnesses.directories(harness) for name in spec["events"]]
+        directory / name for directory in extra_harnesses.directories(harness) + extra_harnesses.retired_directories(harness)
+        for name in spec["events"]]
     removed = []
     for path in targets:
         if path.is_file() and extra_harnesses.owns(path.read_text(errors="replace"), harness):

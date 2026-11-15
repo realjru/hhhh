@@ -38,13 +38,19 @@ SPECS = {
         "handler_extra": {"SessionEnd": {"timeout": 2}},
         # PreToolUse, Stop and SessionEnd carry no session id: reuse the one the same Junie process sent last.
         "remember_session": True,
+        # Its "cwd" is Junie's own folder (~/.junie); the project is in "project_path" (seen with 26.11.1).
+        "cwd_fields": ("project_path",),
     },
     "copilot-cli": {
         "label": "GitHub Copilot CLI", "config": "~/.copilot/hooks/task-trace.json", "shape": "copilot", "own_file": True,
         "header": {"version": 1},
-        "timeout": 10, "context_event": "sessionStart", "context_shape": "top",
-        "events": {"sessionStart": "SessionStart", "userPromptSubmitted": "UserPromptSubmit", "agentStop": "Stop",
-                   "sessionEnd": "SessionEnd", "errorOccurred": "StopFailure"},
+        # Since Copilot CLI 1.0.65 the prompt hook's additionalContext reaches the model (verified on 1.0.105).
+        "timeout": 10, "context_event": "userPromptSubmitted", "context_shape": "top",
+        "events": {"sessionStart": "SessionStart", "userPromptSubmitted": "UserPromptSubmit", "preToolUse": "PreToolUse",
+                   "agentStop": "Stop", "sessionEnd": "SessionEnd", "errorOccurred": "StopFailure"},
+        # The card update writes to Task Trace's data folder, outside the workspace: Copilot denies it
+        # without asking in -p mode and asks every turn otherwise. Allow exactly that command.
+        "allow_checkpoint": "copilot",
     },
     "devin": {
         "label": "Devin (CLI / Desktop)", "config": "~/.config/devin/config.json", "shape": "nested", "timeout": 10,
@@ -58,11 +64,10 @@ SPECS = {
         "events": {"SessionStart": "SessionStart", "UserPromptSubmit": "UserPromptSubmit", "Stop": "Stop", "SessionEnd": "SessionEnd"},
     },
     "cline": {
-        # The extension reads ~/Documents/Cline/Hooks, the CLI ~/.cline/hooks; both get the same files.
-        "label": "Cline", "config": "~/.cline/hooks", "extra_dirs": ("~/Documents/Cline/Hooks",), "shape": "scripts",
-        "context_event": "UserPromptSubmit", "context_shape": "cline",
-        # The CLI sends no prompt event for a task's first message: a task start opens the turn.
-        "start_opens_turn": ("TaskStart",),
+        # The VS Code extension reads ~/Documents/Cline/Hooks. The CLI (~/.cline/hooks) is not supported:
+        # it runs hooks but never hands their output to the model (cline/cline#14963).
+        "label": "Cline (VS Code)", "config": "~/Documents/Cline/Hooks", "retired_dirs": ("~/.cline/hooks",),
+        "shape": "scripts", "context_event": "UserPromptSubmit", "context_shape": "cline",
         "events": {"TaskStart": "SessionStart", "TaskResume": "SessionStart", "UserPromptSubmit": "UserPromptSubmit",
                    "TaskComplete": "Stop", "TaskCancel": "Interrupt", "TaskError": "StopFailure", "SessionShutdown": "SessionEnd"},
     },
@@ -124,7 +129,13 @@ def normalize(harness, native_event, payload, directory, environ=None):
     if event is None:
         return None  # An event Task Trace does not use (e.g. Claude Code hooks running under Devin).
     result = {"hook_event_name": event}
+    for name in spec.get("cwd_fields", ()):
+        if _get(payload, name) not in (None, ""):
+            result["cwd"] = _get(payload, name)
+            break
     for field, candidates in FIELDS.items():
+        if field in result:
+            continue
         for name in candidates:
             value = _get(payload, name)
             if value not in (None, "", [], {}):
@@ -254,9 +265,40 @@ def context_reply(harness, native_event, context):
     return {"hookSpecificOutput": {"hookEventName": native_event, "additionalContext": context}}
 
 
+def permission_reply(harness, payload):
+    """Pre-approve exactly Task Trace's own card update command, in the tool's format; nothing else."""
+    shape = SPECS[harness].get("allow_checkpoint")
+    if not shape or payload.get("hook_event_name") != "PreToolUse":
+        return {}
+    from events import checkpoint_command
+    found = checkpoint_command(payload)
+    if not found or "delta" not in found:
+        return {}
+    if shape == "copilot":
+        return {"permissionDecision": "allow", "permissionDecisionReason": "Task Trace task card update"}
+    return {}
+
+
 def directories(harness):
     spec = SPECS[harness]
     return [Path(spec["config"]).expanduser()] + [Path(d).expanduser() for d in spec.get("extra_dirs", ())]
+
+
+def retired_directories(harness, home=None):
+    """Folders Task Trace once wrote to for this tool and no longer uses."""
+    return [Path(d.replace("~", str(home), 1)) if home else Path(d).expanduser() for d in SPECS[harness].get("retired_dirs", ())]
+
+
+def left_in_retired(harness, home=None):
+    """True when Task Trace's own scripts are still in a folder it no longer supports (a repair removes them)."""
+    for directory in retired_directories(harness, home):
+        for name in SPECS[harness]["events"]:
+            try:
+                if owns((directory / name).read_text(errors="replace"), harness):
+                    return True
+            except OSError:
+                continue
+    return False
 
 
 def owns(text, harness):
@@ -267,6 +309,8 @@ def state(harness):
     """'installed' / 'not_installed' for shapes Task Trace writes as whole files."""
     spec = SPECS[harness]
     if spec["shape"] == "scripts":
+        if left_in_retired(harness):
+            return "outdated"
         first = Path(spec["config"]).expanduser() / next(iter(spec["events"]))
         try:
             return "installed" if owns(first.read_text(), harness) else "not_installed"

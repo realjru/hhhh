@@ -981,7 +981,7 @@ class ExtraHarnessTests(unittest.TestCase):
 
     def test_cline_leaves_a_users_own_hook_alone(self):
         import harness_config
-        hooks = self.home / ".cline/hooks"
+        hooks = self.home / "Documents/Cline/Hooks"
         hooks.mkdir(parents=True)
         (hooks / "TaskStart").write_text("#!/bin/sh\necho mine\n")
         with self.assertRaises(ValueError):
@@ -1010,12 +1010,60 @@ class ExtraHarnessTests(unittest.TestCase):
                 self.assertEqual(result.get(key), value, (harness, event, key))
         self.assertEqual(self.normalize("devin", "UserPromptSubmit", {"session_id": "d1"}, env={"DEVIN_PROJECT_DIR": "/proj"})["cwd"], "/proj")
 
+    def test_junie_project_comes_from_project_path(self):
+        """Junie 26.11.1 sends its own folder as cwd and the project as project_path (recorded in the lab)."""
+        result = self.normalize("junie", "UserPromptSubmit", {"hook_event_name": "UserPromptSubmit",
+            "session_id": "session-261114-023425-1ut7", "cwd": "/root/.junie", "project_path": "/lab/proj/junie1",
+            "prompt": "Say hi without using tools."})
+        self.assertEqual(result["cwd"], "/lab/proj/junie1")
+        self.assertEqual(self.normalize("junie", "SessionStart", {"session_id": "s", "cwd": "/p"})["cwd"], "/p")
+
     def test_context_reply_shapes(self):
         import extra_harnesses
         self.assertEqual(extra_harnesses.context_reply("kiro", "UserPromptSubmit", "card"), "card")
-        self.assertEqual(extra_harnesses.context_reply("copilot-cli", "sessionStart", "card"), {"additionalContext": "card"})
+        self.assertEqual(extra_harnesses.context_reply("copilot-cli", "userPromptSubmitted", "card"), {"additionalContext": "card"})
+        self.assertEqual(extra_harnesses.context_reply("copilot-cli", "sessionStart", "card"), {})
         self.assertEqual(extra_harnesses.context_reply("cline", "UserPromptSubmit", "card")["contextModification"], "card")
         self.assertEqual(extra_harnesses.context_reply("kiro", "Stop", "card"), {})
+
+    def test_copilot_allows_exactly_the_card_update_command(self):
+        """Copilot CLI denies a command touching paths outside the workspace in -p mode (seen with
+        Copilot CLI 1.0.105 and DeepSeek); its preToolUse hook may allow it. Payload as Copilot sends it."""
+        import extra_harnesses
+        script = PLUGIN_DIR / "trace_checkpoint.py"
+        update = "%s %s --harness copilot-cli --session c1 --data-dir /d <<'JSON'\n{\"status\": \"ok\"}\nJSON" % (sys.executable, script)
+        def reply(command):
+            payload = self.normalize("copilot-cli", "preToolUse", {"sessionId": "c1", "cwd": "/p", "toolName": "bash",
+                                                                  "toolArgs": {"command": command}})
+            return extra_harnesses.permission_reply("copilot-cli", payload)
+        self.assertEqual(reply(update)["permissionDecision"], "allow")
+        for other in ("rm -rf /tmp/x", update + "\nrm -rf /tmp/x", "cat " + str(script)):
+            self.assertEqual(reply(other), {}, other)
+        # Other tools are left to their own permission rules.
+        trae = self.normalize("trae", "PreToolUse", {"session_id": "t", "cwd": "/p", "tool_name": "Bash",
+                                                    "tool_input": {"command": update}})
+        self.assertEqual(extra_harnesses.permission_reply("trae", trae or {}), {})
+
+    def test_rewriting_cline_scripts_leaves_no_backups_and_removes_old_ones(self):
+        import harness_config
+        hooks = self.home / "Documents/Cline/Hooks"
+        harness_config.configure(hooks, "cline", apply=True, collector=PLUGIN_DIR / "collector.py", python="/usr/bin/python3")
+        (hooks / "TaskStart.task-trace-backup-20261101T000000Z-abcdef").write_text((hooks / "TaskStart").read_text())
+        (hooks / "TaskStart.user-copy").write_text("#!/bin/sh\necho mine\n")
+        harness_config.configure(hooks, "cline", apply=True, collector=PLUGIN_DIR / "collector.py", python=sys.executable)
+        names = sorted(p.name for p in hooks.iterdir())
+        self.assertFalse([n for n in names if "task-trace-backup" in n], names)
+        self.assertIn("TaskStart.user-copy", names, "files that are not Task Trace's stay")
+
+    def test_copilot_hooks_without_the_new_event_need_a_repair(self):
+        import capabilities, harness_config
+        target = self.home / ".copilot/hooks/task-trace.json"
+        harness_config.configure(target, "copilot-cli", apply=True, collector=PLUGIN_DIR / "collector.py", python=sys.executable)
+        self.assertEqual(capabilities.hook_state("copilot-cli", home=self.home), "installed")
+        config = json.loads(target.read_text())
+        del config["hooks"]["preToolUse"]  # As written by an earlier Task Trace.
+        target.write_text(json.dumps(config))
+        self.assertEqual(capabilities.hook_state("copilot-cli", home=self.home), "outdated")
 
 
 
@@ -1187,14 +1235,12 @@ class GateTests(unittest.TestCase):
         self.assertEqual(gates.gate("codex", self.home)["state"], "disabled")
         self.assertEqual(gates.codex_trust("modified")["state"], "pending")
 
-    def test_gemini_factory_opencode_switches(self):
+    def test_gemini_opencode_switches(self):
         import gates
         self.write(".gemini/settings.json", '{"hooksConfig": {"enabled": false}}')
         self.assertEqual(gates.gate("gemini-cli", self.home)["state"], "disabled")
         self.write(".gemini/settings.json", '{"hooksConfig": {"disabled": ["/usr/bin/python3 /x/task-trace/collector.py --harness gemini-cli"]}}')
         self.assertEqual(gates.gate("gemini-cli", self.home)["state"], "disabled")
-        self.write(".factory/hooks.json", '{"hooksDisabled": true}')
-        self.assertEqual(gates.gate("factory-droid", self.home)["state"], "disabled")
         self.write(".config/opencode/opencode.jsonc", '// mine\n{"plugins": ["-*", ],}')
         self.assertEqual(gates.gate("opencode", self.home)["state"], "disabled")
         self.write(".config/opencode/opencode.jsonc", '{"plugins": ["-*", "task-trace"]}')
@@ -1390,6 +1436,10 @@ class StatusReviewTests(Harness):
 
 class WindowsCheckpointTests(Harness):
     def test_shells_without_heredoc_get_a_file_and_the_file_is_applied_once(self):
+        # Importing the script marks the process as Task Trace's own; keep that out of later tests.
+        patcher = mock.patch.dict(os.environ)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         import trace_checkpoint
         self.send("UserPromptSubmit", prompt="做 A", prompt_id="p1")
         payload = {"hook_event_name": "UserPromptSubmit", "session_id": "s-1", "cwd": str(self.project), "prompt": "做 B"}
@@ -1412,6 +1462,78 @@ class WindowsCheckpointTests(Harness):
         statuses = [self.store.task_get(t["id"])["task"]["status"] for t in self.store.task_list()["tasks"]]
         self.assertEqual(sorted(statuses), ["", "A 完成"])
         self.assertFalse(inbox.exists(), "a file is applied once")
+
+
+class HookPathFallbackTests(Harness):
+    def test_gemini_tool_events_keep_the_command(self):
+        """Gemini CLI 0.66 BeforeTool payload (recorded in the lab): the card update must be recognized."""
+        from harnesses import adapt_payload
+        from events import checkpoint_command
+        command = "%s %s --harness gemini-cli --session g1 --data-dir /d <<'JSON'\n{\"status\": \"ok\"}\nJSON" % (
+            sys.executable, PLUGIN_DIR / "trace_checkpoint.py")
+        raw = {"hook_event_name": "BeforeTool", "session_id": "g1", "cwd": "/p", "tool_name": "run_shell_command",
+               "tool_input": {"command": command, "description": "Records session progress checkpoint"}}
+        adapted = adapt_payload(raw, "gemini-cli")
+        self.assertEqual(adapted["hook_event_name"], "PreToolUse")
+        self.assertEqual(checkpoint_command(adapted), {"delta": {"status": "ok"}})
+
+    def test_the_script_applies_an_update_the_hook_path_could_not(self):
+        # Importing the script marks the process as Task Trace's own; keep that out of later tests.
+        patcher = mock.patch.dict(os.environ)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        import trace_checkpoint
+        self.send("UserPromptSubmit", prompt="做 A", prompt_id="p1")
+        delta = {"status": "A 完成"}
+        command = "%s %s --harness claude-code --session s-1 <<'JSON'\n%s\nJSON" % (
+            sys.executable, PLUGIN_DIR / "trace_checkpoint.py", json.dumps(delta, ensure_ascii=False))
+        # The hook saw the command, but it was queued and nothing applied it (no service, or a host
+        # whose payload the hook path cannot read).
+        self.events.enqueue({"hook_event_name": "PreToolUse", "session_id": "s-1", "cwd": str(self.project),
+                             "prompt_id": "p1", "tool_name": "Bash", "tool_input": {"command": command}}, harness="claude-code")
+        inbox = self.directory / "update.json"
+        inbox.write_text(json.dumps(delta, ensure_ascii=False), encoding="utf-8")
+        with mock.patch("events.EventStore._apply_checkpoint", lambda *a, **k: None), mock.patch("sys.stdout"):
+            code = trace_checkpoint.main(["--harness", "claude-code", "--session", "s-1", "--data-dir", str(self.directory),
+                                          "--file", str(inbox)])
+        self.assertEqual(code, 0)
+        self.assertEqual(self.task()["status"], "A 完成")
+
+
+class RetiredToolTests(ExtraHarnessTests):
+    """Cline's CLI and Factory Droid are no longer supported (2026-11-15)."""
+
+    def test_factory_hooks_still_installed_do_nothing_and_uninstall_removes_them(self):
+        import subprocess, harness_config, capabilities
+        self.assertNotIn("factory-droid", capabilities.HARNESSES)
+        settings = self.home / ".factory/settings.json"
+        harness_config.configure(settings, "factory-droid", apply=True, collector=PLUGIN_DIR / "collector.py", python=sys.executable)
+        data = self.home / "data"
+        done = subprocess.run([sys.executable, str(PLUGIN_DIR / "collector.py"), "--harness", "factory-droid", "--data-dir", str(data)],
+                              input=json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "f1", "cwd": "/p", "prompt": "做"}),
+                              text=True, capture_output=True, env=dict(os.environ, HOME=str(self.home)))
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "{}"))
+        self.assertFalse(list(data.rglob("hook_*.json")), "nothing is recorded for a retired tool")
+        from companion import Companion
+        with mock.patch("capabilities.detect", return_value=[]):
+            result = Companion(data, hook_inspector=lambda **_: {}).uninstall(False)
+        self.assertIn("factory-droid", result["removed"])
+        self.assertNotIn("collector.py", settings.read_text())
+
+    def test_cline_cli_scripts_need_a_repair_that_removes_them(self):
+        import capabilities, harness_config
+        cli, extension = self.home / ".cline/hooks", self.home / "Documents/Cline/Hooks"
+        harness_config.configure(extension, "cline", apply=True, collector=PLUGIN_DIR / "collector.py", python=sys.executable)
+        self.assertEqual(capabilities.hook_state("cline", home=self.home), "installed")
+        self.assertFalse(cli.exists(), "nothing is written for the CLI")
+        cli.mkdir(parents=True)  # As an earlier Task Trace left it.
+        for name in ("TaskStart", "UserPromptSubmit"):
+            (cli / name).write_text((extension / name).read_text())
+        (cli / "TaskComplete").write_text("#!/bin/sh\necho mine\n")
+        self.assertEqual(capabilities.hook_state("cline", home=self.home), "outdated")
+        harness_config.configure(extension, "cline", apply=True, collector=PLUGIN_DIR / "collector.py", python=sys.executable)
+        self.assertEqual(sorted(p.name for p in cli.iterdir()), ["TaskComplete"], "only the user's own script stays")
+        self.assertEqual(capabilities.hook_state("cline", home=self.home), "installed")
 
 
 class DefaultFolderTests(unittest.TestCase):

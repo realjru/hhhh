@@ -8,7 +8,7 @@
 
 <a href="https://github.com/realjru/task-trace/releases/latest"><img src="https://img.shields.io/github/v/release/realjru/task-trace?style=flat-square&label=download" alt="Download the latest release"></a>
 <img src="https://img.shields.io/badge/macOS-14%2B-111111?style=flat-square&logo=apple" alt="macOS 14+">
-<img src="https://img.shields.io/badge/AI%20tools-16-6f42c1?style=flat-square" alt="Works with 16 AI tools">
+<img src="https://img.shields.io/badge/AI%20tools-15-6f42c1?style=flat-square" alt="Works with 15 AI tools">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT license"></a>
 
 [Why](#why) · [Install](#install) · [Supported tools](#supported-ai-tools) · [FAQ](#faq) · [中文](README.md)
@@ -34,7 +34,7 @@ The answers are buried in long chat logs, and you dig through them on every swit
 
 ## Switching back to a task
 
-**First, see what needs you.** Sessions from every AI tool (Codex, Claude Code, Gemini CLI and 13 more) share one list: pinned tasks on top, the rest grouped by tool, with search and filters. Each task shows only its most urgent status: Needs approval, Needs answer, Your call, Failed, New reply, Working… "N new" marks new progress.
+**First, see what needs you.** Sessions from every AI tool (Codex, Claude Code, Gemini CLI and 12 more) share one list: pinned tasks on top, the rest grouped by tool, with search and filters. Each task shows only its most urgent status: Needs approval, Needs answer, Your call, Failed, New reply, Working… "N new" marks new progress.
 
 **Then open the card.** Each part of it answers one question:
 
@@ -79,21 +79,22 @@ The full rules are in the [summary contract](docs/summary-contract.md) (Chinese)
 
 ## Supported AI tools
 
-✅ Tested end to end　🟡 Partly tested　📄 Built from official docs; only install and removal verified
+✅ A full turn with a real model (the card reaches the AI and its update is accepted)　🟡 Partly tested　📄 Not yet tested with a real model; only install and removal verified
 
 | Tool | Tested | Notes |
 | --- | :---: | --- |
 | Codex (CLI / Desktop) | ✅ | Multi-turn updates with a real model; also reads past sessions; run `/hooks` in Codex once to trust it |
 | Claude Code | ✅ | Tested in daily use; also reads past sessions; the update command is allowed automatically |
-| Qwen Code, OpenCode, Kilo Code | ✅ | A full turn with a real model, in a Linux container |
-| Gemini CLI | 🟡 | Reading past sessions tested; hooks only format-tested |
-| Cline | 🟡 | Capture tested. The CLI's hook output never reaches the model, so the AI can't keep the card there; the VS Code extension is untested |
-| Factory Droid, CodeBuddy Code | 🟡 | Hooks fire as expected; a full turn needs a login and is untested |
-| Cursor, GitHub Copilot CLI, Devin, Kiro, Trae, JetBrains Junie, Amp | 📄 | Trae needs Hooks turned on in its settings; Copilot CLI only receives the card when a session starts |
+| GitHub Copilot CLI, CodeBuddy Code | ✅ | Tested with DeepSeek in a Linux container, no GitHub / Tencent account needed; the update command is allowed automatically |
+| Qwen Code, OpenCode, Kilo Code | ✅ | Tested with DeepSeek in a Linux container |
+| JetBrains Junie | ✅ | Tested with DeepSeek; needs Junie 26.11 or later (earlier versions don't run hooks) |
+| Gemini CLI | ✅ | Tested with DeepSeek through a protocol-translating proxy; Gemini models themselves untested; also reads past sessions |
+| Cline (VS Code extension) | 📄 | Runs inside VS Code and similar editors; not tested yet |
+| Cursor, Devin, Kiro, Trae, Amp | 📄 | All require a vendor login to call a model. Trae needs Hooks turned on in its settings |
 
 - **Without hooks**: past Codex, Claude Code and Gemini CLI sessions are listed too (their session records are read, never modified), but no AI keeps their cards, and the path shows the last 3 turns.
 - **A tool not in the list**: if it has hooks, connect it under Settings → "AI tools" → "Add another tool…", which can give you instructions to paste to that tool's AI so it sets itself up.
-- **Not supported**: Aider and Zed have no hooks; the hook output of Windsurf, Augment, Crush, Goose and iFlow CLI never reaches the AI's context.
+- **Not supported**: Aider and Zed have no hooks; the hook output of Cline CLI, Windsurf, Augment, Crush, Goose and iFlow CLI never reaches the AI's context; Factory Droid's interactive UI needs a Factory account so it can't be verified, and its scripted mode (`droid exec`) sends no prompt event.
 
 Config file locations and detection details are in the [integration notes](docs/harnesses.md) (Chinese).
 

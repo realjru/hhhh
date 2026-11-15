@@ -9,7 +9,8 @@ Two delivery paths, so a sandboxed or read-only host still works:
 1. The harness's PreToolUse hook already saw this command (with its JSON) and
    the Task Trace service applies it. This script waits briefly for that
    outcome and reports it.
-2. If no hook delivered it, the script applies it directly to the local store.
+2. If no outcome is recorded (no hook, service stopped, or the hook path could not
+   apply it), the script processes the queue and then applies it directly.
 Both paths are idempotent: the same JSON is applied once.
 
 Prints one short line for the AI. Never calls a model or the network.
@@ -135,11 +136,8 @@ def main(argv=None):
     from settings import read_settings
     if not read_settings(directory)["ai"]["enabled"]:
         return _report("disabled", [])
-    # The hook may have captured it while the service is stopped: the spool
-    # is readable even from a sandbox that cannot write to the store.
-    if _in_spool(directory, key):
-        return _say("Task Trace update submitted.")
-    # No hook delivered it (hooks not installed, or the service is stopped).
+    # No outcome yet: the service may be stopped, or the hook path could not apply it.
+    # Process the queue here; if the update still has no outcome, apply it directly.
     try:
         from events import EventStore
         from settings import read_settings
@@ -151,6 +149,9 @@ def main(argv=None):
         drain_deadline = time.monotonic() + 15
         while events.process_pending(limit=2000)["processed"] and time.monotonic() < drain_deadline:
             pass
+        row = _read_outcome(db_path, key, args.harness, args.session, since)
+        if row is not None:
+            return _report(row[0], json.loads(row[1] or "[]"), json.loads(row[2] or "{}"))
         with store._transaction(write=True) as db:
             rows = db.execute("""SELECT t.task_id,c.node_id FROM capture_threads t
                 LEFT JOIN capture_turns c ON c.turn_key=t.active_turn_key
@@ -162,6 +163,10 @@ def main(argv=None):
                            None, current_node=rows[0]["node_id"], title_mode=title_mode)
         return _report(result["outcome"], result["errors"], result.get("changes"))
     except (sqlite3.OperationalError, PermissionError, OSError):
+        # A sandbox that cannot write the store can still read the spool: the hook captured
+        # the command, and the service applies it.
+        if _in_spool(directory, key):
+            return _say("Task Trace update submitted.")
         return _say("Task Trace: this environment cannot write the local record; skipped.")
 
 

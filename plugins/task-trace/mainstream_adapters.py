@@ -87,6 +87,11 @@ def adapt_event(format, payload):
     result = {"hook_event_name": mapping.get(name, name)}
     for key in ("cwd", "transcript_path", "timestamp", "session_title"):
         _copy_text(result, key, payload.get(key))
+    if result["hook_event_name"] in ("PreToolUse", "PostToolUse"):
+        # The tool call is what identifies a card update (seen dropped with Gemini CLI 0.66).
+        _copy_text(result, "tool_name", payload.get("tool_name"))
+        if isinstance(payload.get("tool_input"), (dict, str)):
+            result["tool_input"] = payload["tool_input"]
 
     if format == "cursor":
         # conversation_id is the stable parent conversation, not generation_id.

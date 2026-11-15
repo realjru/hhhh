@@ -23,10 +23,10 @@ DATA = Path(os.environ.get("TASK_TRACE_DATA_DIR", "/lab/data"))
 SNAPSHOTS = Path("/lab/snapshots")
 sys.path.insert(0, str(PLUGIN))
 
-TOOLS = ["codex", "gemini-cli", "cursor", "opencode", "factory-droid", "qwen-code", "codebuddy",
+TOOLS = ["codex", "gemini-cli", "cursor", "opencode", "qwen-code", "codebuddy",
          "devin", "copilot-cli", "cline", "kiro", "junie", "amp", "kilo"]
 BINARIES = {"codex": "codex", "gemini-cli": "gemini", "cursor": "cursor-agent", "opencode": "opencode",
-            "factory-droid": "droid", "qwen-code": "qwen", "codebuddy": "codebuddy",
+            "qwen-code": "qwen", "codebuddy": "codebuddy",
             "devin": "devin", "copilot-cli": "copilot", "cline": "cline", "kiro": "kiro-cli",
             "junie": "junie", "amp": "amp", "kilo": "kilo"}
 
@@ -146,14 +146,17 @@ def tty(argv):
                     return False
         return True
 
-    pump(8)  # Let the UI start.
+    pump(float(os.environ.get("LAB_TTY_START", "8")))  # Let the UI start (some update themselves first).
     for chunk in (prompt, "\r"):
         os.write(fd, chunk.encode())
         pump(0.5)
     database = DATA / "task-trace.sqlite3"
     start = time.time()
-    stops = lambda: sqlite3.connect(database).execute(
-        "SELECT COUNT(*) FROM capture_events WHERE event_name IN ('Stop','StopFailure')").fetchone()[0] if database.exists() else 0
+
+    def stops():
+        process()  # No service runs in the lab: move queued hook events into the database first.
+        return sqlite3.connect(database).execute(
+            "SELECT COUNT(*) FROM capture_events WHERE event_name IN ('Stop','StopFailure')").fetchone()[0] if database.exists() else 0
     before = stops()
     while time.time() - start < seconds and stops() == before:
         if not pump(2):

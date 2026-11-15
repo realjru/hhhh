@@ -274,9 +274,7 @@ class Companion:
         from harness_config import unconfigure, default_config
         import glob
         removed, failed, backups = [], [], []
-        for harness, spec in capabilities.HARNESSES.items():
-            if not spec.get("hooks"):
-                continue
+        for harness in [h for h, spec in capabilities.HARNESSES.items() if spec.get("hooks")] + list(capabilities.RETIRED):
             try:
                 destination = default_config(harness)
                 result = unconfigure(destination, harness, apply=True)

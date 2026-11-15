@@ -8,7 +8,7 @@
 
 <a href="https://github.com/realjru/task-trace/releases/latest"><img src="https://img.shields.io/github/v/release/realjru/task-trace?style=flat-square&label=%E4%B8%8B%E8%BD%BD" alt="下载最新版"></a>
 <img src="https://img.shields.io/badge/macOS-14%2B-111111?style=flat-square&logo=apple" alt="macOS 14+">
-<img src="https://img.shields.io/badge/AI%20%E5%B7%A5%E5%85%B7-16%20%E4%B8%AA-6f42c1?style=flat-square" alt="支持 16 个 AI 工具">
+<img src="https://img.shields.io/badge/AI%20%E5%B7%A5%E5%85%B7-15%20%E4%B8%AA-6f42c1?style=flat-square" alt="支持 15 个 AI 工具">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT 许可证"></a>
 
 [为什么做](#为什么做这个) · [安装](#安装) · [支持的工具](#支持的-ai-工具) · [常见问题](#常见问题) · [English](README.en.md)
@@ -34,7 +34,7 @@
 
 ## 切回一个任务时
 
-**先看哪个需要你。** 所有 AI 工具（Codex、Claude Code、Gemini CLI 等 16 个）的会话都在一个列表里：固定的任务置顶，其余按工具分组，可以搜索和筛选。每个任务只显示一个最要紧的状态：待授权、待回答、等你决定、出错、新回复、进行中……有新进展的会标「N 新」。
+**先看哪个需要你。** 所有 AI 工具（Codex、Claude Code、Gemini CLI 等 15 个）的会话都在一个列表里：固定的任务置顶，其余按工具分组，可以搜索和筛选。每个任务只显示一个最要紧的状态：待授权、待回答、等你决定、出错、新回复、进行中……有新进展的会标「N 新」。
 
 **再展开卡片。** 卡片上每一部分回答一个问题：
 
@@ -79,21 +79,22 @@ hooks 是各个 AI 工具自带的扩展点：会话开始、你发消息、调�
 
 ## 支持的 AI 工具
 
-✅ 实测跑通　🟡 部分实测　📄 按官方文档实现，只验证了安装与移除
+✅ 用真实模型跑通完整一轮（卡片送到 AI，AI 提交的更新被接受）　🟡 部分实测　📄 还没用真实模型测过，只验证了安装与移除
 
 | 工具 | 验证 | 说明 |
 | --- | :---: | --- |
 | Codex（CLI / Desktop） | ✅ | 真实模型多轮更新；也读取历史会话；需要在 Codex 里 `/hooks` 信任一次 |
 | Claude Code | ✅ | 日常使用中实测；也读取历史会话；更新命令自动放行 |
-| Qwen Code、OpenCode、Kilo Code | ✅ | 在 Linux 容器里用真实模型跑通完整一轮 |
-| Gemini CLI | 🟡 | 读取历史会话实测；hooks 只做了格式测试 |
-| Cline | 🟡 | 采集实测。CLI 版的 hooks 输出进不了模型，AI 维护不了卡片；VS Code 插件版未实测 |
-| Factory Droid、CodeBuddy Code | 🟡 | hooks 触发实测；完整一轮需要登录，未测 |
-| Cursor、GitHub Copilot CLI、Devin、Kiro、Trae、JetBrains Junie、Amp | 📄 | Trae 需要在它的设置里打开 Hooks；Copilot CLI 只在会话开始时收到卡片 |
+| GitHub Copilot CLI、CodeBuddy Code | ✅ | 用 DeepSeek 在 Linux 容器里实测，不需要 GitHub / 腾讯账号；更新命令自动放行 |
+| Qwen Code、OpenCode、Kilo Code | ✅ | 用 DeepSeek 在 Linux 容器里实测 |
+| JetBrains Junie | ✅ | 用 DeepSeek 实测；需要 Junie 26.11 或更新版本（更早的版本不运行 hooks） |
+| Gemini CLI | ✅ | 经协议转换代理用 DeepSeek 实测，Gemini 模型本身未测；也读取历史会话 |
+| Cline（VS Code 插件） | 📄 | 插件在 VS Code 等编辑器里运行，还没有实测 |
+| Cursor、Devin、Kiro、Trae、Amp | 📄 | 都必须登录厂商账号才能调用模型。Trae 需要在它的设置里打开 Hooks |
 
 - **没装 hooks 时**：Codex、Claude Code、Gemini CLI 的历史会话也会列出来（只读读取会话记录），但没有 AI 维护卡片，路径只显示最近 3 轮。
 - **列表里没有的工具**：只要它有 hooks，就能在设置 →「AI 工具」→「添加其他工具…」里接入，可以复制一段说明给那个工具的 AI，让它自己完成配置。
-- **不支持**：Aider、Zed 没有 hooks；Windsurf、Augment、Crush、Goose、iFlow CLI 的 hooks 输出进不了 AI 的上下文。
+- **不支持**：Aider、Zed 没有 hooks；Cline CLI、Windsurf、Augment、Crush、Goose、iFlow CLI 的 hooks 输出进不了 AI 的上下文；Factory Droid 的交互界面必须登录 Factory 账号，无法验证，它的脚本模式（`droid exec`）也不触发发消息的 hook。
 
 各工具的配置文件位置和检测方式见[接入说明](docs/harnesses.md)。
 

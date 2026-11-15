@@ -15,21 +15,21 @@ Task Trace 0.7 用两条互补的通道覆盖本机所有项目，不需要逐�
 | --- | --- | --- | --- | --- | --- |
 | Codex（CLI / Codex Desktop） | `~/.codex/sessions/**/rollout-*.jsonl`；标题读 `state_5.sqlite`、`session_index.jsonl` | `~/.codex/hooks.json`（已安装） | 支持 | 会话级：`codex://threads/<id>` 打开 Codex Desktop；或 `codex resume <id>` | 已实测：真实数据读取、hooks 采集、多轮真实模型检查点 |
 | Claude Code | `~/.claude/projects/*/<session>.jsonl`（宿主自己的 AI 标题、回顾） | `~/.claude/settings.json`（设置中一键安装） | 支持（`UserPromptSubmit` 注入；`PreToolUse` 预先放行检查点命令） | 会话级：在终端运行 `claude --resume <id>` | 已实测：真实会话记录读取、hooks 送达，会话内 AI 更新任务卡在日常使用中实测（2026-11-01 至 11-09 共 25 次更新被应用） |
-| Gemini CLI | `~/.gemini/tmp/<project>/chats/session-*.jsonl` | `~/.gemini/settings.json` | 支持（`BeforeAgent`） | 无 | 读取用本机一份真实文件验证；hooks 与 AI 检查点仅格式测试 |
+| Gemini CLI | `~/.gemini/tmp/<project>/chats/session-*.jsonl` | `~/.gemini/settings.json` | 支持（`BeforeAgent`） | 无 | 读取用本机一份真实文件验证；hooks 与 AI 更新经协议转换代理用 DeepSeek 实测（2026-11-14） |
 | Cursor | 未实现（本机未安装） | `~/.cursor/hooks.json` | 支持（`sessionStart`） | 无 | 仅格式测试 |
 | OpenCode | 未实现（本机未安装） | 插件 `~/.config/opencode/plugins/task-trace.js` | 支持（experimental 接口） | 无 | 仅格式测试 |
 
-| Factory Droid、Qwen Code、CodeBuddy Code | 未实现 | 与 Claude Code 同格式：`~/.factory/settings.json`、`~/.qwen/settings.json`、`~/.codebuddy/settings.json` | 支持（`UserPromptSubmit` 注入） | 无 | 见下方“容器实测” |
+| Qwen Code、CodeBuddy Code | 未实现 | 与 Claude Code 同格式：`~/.qwen/settings.json`、`~/.codebuddy/settings.json` | 支持（`UserPromptSubmit` 注入）；CodeBuddy 的工具调用前 hook 预先放行更新命令 | 无 | 见下方“容器实测” |
 | Devin（CLI / Desktop，原 Windsurf 的继任者） | 未实现 | `~/.config/devin/config.json` 的 `hooks`（Claude Code 格式）。Devin 默认也运行 Claude Code 的 hooks：装了 Devin 自己的 hooks 时，采集器忽略这一份，否则记为 Devin | 支持（`UserPromptSubmit`） | 无 | 按文档，未实测 |
-| GitHub Copilot CLI | 未实现 | 独立文件 `~/.copilot/hooks/task-trace.json`（`version: 1`，驼峰事件名） | 仅会话开始时注入（`sessionStart`） | 无 | 按文档，未实测 |
-| Cline | 未实现 | 每个事件一个可执行脚本，写入 `~/.cline/hooks/` 和 `~/Documents/Cline/Hooks/`（插件读取后者；macOS 会询问一次是否允许访问“文稿”）；同名的非 Task Trace 脚本不覆盖 | 支持（`UserPromptSubmit` 的 `contextModification`） | 无 | 按源码，未实测 |
+| GitHub Copilot CLI | 未实现 | 独立文件 `~/.copilot/hooks/task-trace.json`（`version: 1`，驼峰事件名） | 支持（`userPromptSubmitted`，1.0.65 起其输出进入模型）；`preToolUse` 预先放行更新命令 | 无 | 用 DeepSeek 实测（2026-11-14） |
+| Cline（VS Code 插件） | 未实现 | 每个事件一个可执行脚本，写入 `~/Documents/Cline/Hooks/`（macOS 会询问一次是否允许访问“文稿”）；同名的非 Task Trace 脚本不覆盖。Cline CLI 不再支持，以前写进 `~/.cline/hooks/` 的脚本在修复时删除 | 支持（`UserPromptSubmit` 的 `contextModification`） | 无 | 未实测 |
 | Kiro | 未实现 | 独立文件 `~/.kiro/hooks/task-trace.json`（CLI v3 / IDE 1.0；v2 的 agent 配置未支持） | 支持（纯文本输出） | 无 | 按文档与社区观测，未实测 |
 | Trae | 未实现 | `~/.trae/hooks.json`；需要在 Trae 设置里打开 Hooks | 支持 | 无 | 按文档，未实测 |
-| JetBrains Junie | 未实现 | `~/.junie/config.json`；部分事件不带会话标识，沿用同一 Junie 进程上次的 | 支持 | 无 | 按文档，未实测 |
+| JetBrains Junie | 未实现 | `~/.junie/config.json`；部分事件不带会话标识，沿用同一 Junie 进程上次的；项目目录取 `project_path`（它的 `cwd` 是 `~/.junie`） | 支持（需要 Junie 26.11+） | 无 | 用 DeepSeek 实测（2026-11-14） |
 | Amp | 未实现 | 插件 `~/.config/amp/plugins/task-trace.ts`（Amp 没有 hooks，只有插件） | 支持（`agent.start` 追加消息） | 无 | 按插件 API 文档，未实测 |
 | Kilo Code | 未实现 | 插件 `~/.config/kilo/plugin/task-trace.js`（OpenCode 分支，复用 OpenCode 插件） | 支持 | 无 | 按文档，未实测 |
 
-不列出的工具：Aider、Zed 没有 hooks；iFlow CLI 实测任何 hook 的输出都不会进入模型上下文；Windsurf（旧版 Cascade）、Augment、Crush、Goose 的 hooks 不能把内容加进 AI 的上下文，会话 AI 收不到任务卡，无法维护卡片。OpenCode 2.x 换了新的插件接口，旧接口插件在 2.x 中是否仍被加载尚未确认。
+不列出的工具：Aider、Zed 没有 hooks；Cline CLI 会运行 hooks，但不把输出交给模型（cline/cline#14963）；Factory Droid 的交互界面必须登录 Factory 账号才能验证，脚本模式 `droid exec` 不触发发消息的 hook（2026-11-15 取消支持：仍装着的 hooks 被调用时直接放行、不记录，“卸载 Task Trace”会移除它们）；iFlow CLI 实测任何 hook 的输出都不会进入模型上下文；Windsurf（旧版 Cascade）、Augment、Crush、Goose 的 hooks 不能把内容加进 AI 的上下文，会话 AI 收不到任务卡，无法维护卡片。OpenCode 2.x 换了新的插件接口，旧接口插件在 2.x 中是否仍被加载尚未确认。
 
 **设置 → AI 工具**只列出会话 AI 能维护任务卡的工具，每个右侧一个开关：
 
@@ -48,7 +48,6 @@ Task Trace 0.7 用两条互补的通道覆盖本机所有项目，不需要逐�
 | Claude Code | `~/.claude/settings.json` 的 `disableAllHooks`；托管配置 `/Library/Application Support/ClaudeCode/managed-settings.json`（及 `.d/`）里的 `disableAllHooks` 或 `allowManagedHooksOnly` | 无全局批准；交互会话需要先信任文件夹（按文件夹，不在这一栏判断） |
 | Codex | `~/.codex/config.toml` 的 `[features] hooks = false`；`[hooks.state."…"] enabled = false` | 没有 `trusted_hash`；内容改过后需要重新信任（由 Codex 自己的 `hooks/list` 判断，每 10 分钟一次） |
 | Gemini CLI | `hooksConfig.enabled = false`；`hooksConfig.disabled` 包含 Task Trace 的命令 | 无全局批准；不受信任的文件夹跳过所有 hooks（按文件夹） |
-| Factory Droid | `hooksDisabled` 或 `allowManagedHooksOnly`（`settings.json`、`settings.local.json`、`hooks.json`） | 无 |
 | Qwen Code | `~/.qwen/settings.json` 的 `disableAllHooks` | 无（用户级 hooks 不受文件夹信任影响） |
 | CodeBuddy | `disableAllHooks` 或 `allowManagedHooksOnly`（`settings.json`、`settings.local.json`） | 无 |
 | GitHub Copilot CLI | Task Trace 的 hooks 文件或 `~/.copilot/settings.json` 里的 `disableAllHooks`（后者的范围在官方文档与实测之间有出入） | 无（用户级 hooks 不需要批准） |
@@ -67,10 +66,10 @@ Task Trace 0.7 用两条互补的通道覆盖本机所有项目，不需要逐�
 | 工具 | 结果 |
 | --- | --- |
 | Qwen Code、OpenCode、Kilo Code | **完整通过**：hooks 触发，轮次与回复记下，任务卡送到模型，模型提交的更新被应用（名称、现状、路径点） |
-| Cline（CLI） | 记录会话与回复通过；CLI 的 hooks 都在后台运行、输出不进入模型，因此 CLI 里 AI 维护不了任务卡（VS Code 插件版可以，容器里无法测试） |
-| Factory Droid | hooks 触发、载荷正确（`exec` 模式不发提示词事件）；交互界面即使用自带 Key 也必须先登录 Factory，未能测完整一轮 |
+| Cline（CLI） | 记录会话与回复通过；CLI 的 hooks 都在后台运行、输出不进入模型，因此 CLI 里 AI 维护不了任务卡（VS Code 插件版可以，容器里无法测试）（2026-11-15 取消支持） |
+| Factory Droid | hooks 触发、载荷正确（`exec` 模式不发提示词事件）；交互界面即使用自带 Key 也必须先登录 Factory，未能测完整一轮（2026-11-15 取消支持） |
 | CodeBuddy Code | 登录前 hooks 已触发，载荷正确；需要腾讯账号才能测完整一轮 |
-| Gemini CLI、Cursor、GitHub Copilot CLI、Devin、Kiro、Junie、Amp | 都在登录前退出、不触发任何 hook；只验证了写入与移除 |
+| Gemini CLI、Cursor、GitHub Copilot CLI、Devin、Kiro、Junie、Amp | 都在登录前退出、不触发任何 hook；只验证了写入与移除（其中 Copilot CLI、Junie、Gemini CLI 后来用 DeepSeek 跑通，见下方 11-14 的记录） |
 | Codex | 容器里需要放行 hook 信任；已在本机真实验证过 |
 | 全部 14 个 | 写入、重复写入（更新）、移除都通过：移除后配置与写入前一致（工具自己写入的键除外）；Task Trace 自有文件直接删除，不在工具目录里留下备份 |
 
@@ -78,10 +77,34 @@ Task Trace 0.7 用两条互补的通道覆盖本机所有项目，不需要逐�
 
 - OpenCode / Kilo 每次请求模型都会重建系统提示，原先只第一次带完整规则，之后只剩一句“任务卡没有变化”，模型因此从不提交更新。现在这两个工具每次都带完整任务卡与规则。
 - Qwen Code 在每个模型步骤都重复触发提示词 hook（不带提示词），不再重复注入。
-- Cline CLI 的开场消息不发提示词事件，回复在 `turn.outputText`；现在任务开始即开始一轮，回复也能记下。
+- Cline CLI 的开场消息不发提示词事件，回复在 `turn.outputText`；当时改为任务开始即开始一轮（11-15 随 Cline CLI 支持一并移除）。
 - Copilot CLI 的 hooks 文件在更新时无法合并（`bash` 字段未识别）；已修复。
 - 更新或移除插件时会在工具的插件目录里留下备份文件；已改为不备份 Task Trace 自有的文件。
 - Kilo Code 默认需要你批准每次更新命令（非交互模式下直接拒绝）；OpenCode 默认放行。已解决：为 Kilo 打开 hooks 时，在 `~/.config/kilo/kilo.json` 加一条只放行这条更新命令的规则（关闭时移除），实测其他命令仍会询问。
+
+### 用 DeepSeek 实测（2026-11-14）
+
+能接自定义模型、且不需要厂商账号的工具，都在同一个容器里用 DeepSeek 跑了真实的一轮：卡片是否进入模型、AI 是否提交更新、更新是否被接受。重复测试：`DEEPSEEK_API_KEY=… sh tests/container_lab/byok.sh <copilot|codebuddy|junie|gemini>`，再 `sh tests/container_lab/run.sh report`。
+
+| 工具（版本） | 怎么接 DeepSeek | 结果 |
+| --- | --- | --- |
+| GitHub Copilot CLI 1.0.105 | `COPILOT_OFFLINE=true` 加 `COPILOT_PROVIDER_*` 环境变量，不登录 GitHub | **完整通过**（`-p`） |
+| CodeBuddy Code 2.179 | `CODEBUDDY_BASE_URL`、`CODEBUDDY_API_KEY`，不登录腾讯账号 | **完整通过**（`-p -y` 与交互界面） |
+| JetBrains Junie 26.11.1 | `~/.junie/models/*.json` 自定义模型，不登录 JetBrains | **完整通过**（批处理）；1468.30 版不运行任何 hooks |
+| Gemini CLI 0.66 | `GOOGLE_GEMINI_BASE_URL` 指向 LiteLLM 代理（把 Gemini 接口转成 DeepSeek），`GEMINI_API_KEY` 用代理的密钥 | **完整通过**（`-p --yolo`）；Gemini 把 hook 内容做了 HTML 转义（`&lt;`），模型仍能正确执行更新命令 |
+| Factory Droid 1.1.0 | `~/.factory/settings.json` 的 `customModels` | `droid exec` 能用 DeepSeek，hooks 触发；但它是脚本运行，按设计不注入卡片，且不发提示词事件。交互界面需要 Factory 账号，未测；因此 11-15 取消支持 |
+| Cline CLI 3.0.74 | `cline -P deepseek -k …` | hooks 触发，但 CLI 不把输出交给模型（cline/cline#14963），卡片进不了模型；因此 11-15 取消支持 |
+| Cursor、Devin、Kiro、Amp、Trae | — | 都没有不登录厂商账号就能用的自定义模型方式，未测模型 |
+
+实测发现并修复的问题：
+
+- **Copilot CLI 拒绝更新命令**：命令要写 Task Trace 的数据目录，在工作目录之外，`-p` 模式下即使 `--allow-all-tools` 也被直接拒绝（交互模式下每轮都会询问）。现在 Task Trace 的 `preToolUse` hook 只对完全匹配的更新命令返回 `allow`。
+- **Copilot CLI 改为每条消息送卡片**：原来只在会话开始时送；1.0.65 起 `userPromptSubmitted` 的输出也进入模型。
+- **CodeBuddy 每轮询问更新命令**：它的执行命令工具同样叫 `Bash`，现在和 Claude Code 一样由 `PreToolUse` hook 只放行更新命令。
+- **Junie 的项目目录记成了 `~/.junie`**：它的 `cwd` 字段是自己的配置目录，项目在 `project_path`。
+- **Gemini CLI 的更新丢失**：格式转换时丢了工具调用的命令，事件处理认不出更新；而更新脚本看到 hook 截获了命令，就不再自己写入。现在转换保留命令；脚本在没有看到结果时先处理队列，仍没有结果就直接写入（只有写不进数据库时才交给后台服务）。
+- **重装 Cline hooks 时在 `~/.cline/hooks/` 留下备份文件**：Task Trace 自己的脚本不再备份，以前留下的会清理掉。
+- 缺少当前版本要求的事件（例如老版本没装 Copilot 的 `preToolUse`）时，「AI 工具」里显示「需要修复」。
 
 ### 跳转粒度
 

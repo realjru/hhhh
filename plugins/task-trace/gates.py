@@ -106,16 +106,6 @@ def _gemini(home, command_hint="collector.py"):
     return _ok("~/.gemini/settings.json", "folders Gemini CLI does not trust skip all hooks")
 
 
-def _factory(home):
-    for name in ("settings.json", "settings.local.json", "hooks.json"):
-        data = _json(home / ".factory" / name)
-        if data.get("hooksDisabled") is True:
-            return _off("hooks are turned off in ~/.factory/%s (hooksDisabled)" % name, "~/.factory/" + name)
-        if data.get("allowManagedHooksOnly") is True:
-            return _off("only managed hooks are allowed (allowManagedHooksOnly in ~/.factory/%s)" % name, "~/.factory/" + name)
-    return _ok("~/.factory/settings.json, settings.local.json, hooks.json")
-
-
 def _opencode(home):
     checked = "~/.config/opencode/opencode.json(c)"
     for name in ("opencode.json", "opencode.jsonc"):
@@ -182,7 +172,6 @@ CHECKS = {
     "claude-code": _claude_code,
     "codex": _codex,
     "gemini-cli": _gemini,
-    "factory-droid": _factory,
     "opencode": _opencode,
     "qwen-code": lambda home: _disable_all(home, ".qwen", ("settings.json",)),
     "codebuddy": lambda home: _disable_all(home, ".codebuddy"),

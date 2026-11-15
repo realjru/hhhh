@@ -64,6 +64,10 @@ def main():
     parser.add_argument("--context-only", action="store_true", help="Return the enabled native summary reminder without capturing an event.")
     parser.add_argument("--event", help="The tool's own event name, for tools that do not send it on stdin.")
     arguments = parser.parse_args()
+    from harnesses import RETIRED
+    if arguments.harness in RETIRED:
+        print("{}")  # No longer supported: hooks still installed for it pass through and record nothing.
+        return 0
     if arguments.harness == "claude-code" and os.environ.get("DEVIN_PROJECT_DIR"):
         # Devin reads Claude Code's settings and runs its hooks too: keep its sessions apart,
         # and record them once when Devin has Task Trace hooks of its own.
@@ -104,15 +108,12 @@ def main():
                     return 0
                 collect(payload, raw_json=json.dumps(payload, ensure_ascii=False), data_dir=arguments.data_dir,
                         harness=arguments.harness, format=arguments.format)
-                if native in SPECS[arguments.harness].get("start_opens_turn", ()):
-                    opening = dict(payload, hook_event_name="UserPromptSubmit")
-                    opening.setdefault("prompt", "")
-                    collect(opening, raw_json=json.dumps(opening, ensure_ascii=False), data_dir=arguments.data_dir,
-                            harness=arguments.harness, format=arguments.format)
                 if SPECS[arguments.harness].get("context_event") == native:
                     from hook_context import summary_context
                     reply = context_reply(arguments.harness, native,
                                           summary_context(arguments.harness, payload, directory, arguments.format))
+                from extra_harnesses import permission_reply as allow_checkpoint
+                reply = allow_checkpoint(arguments.harness, payload) or reply
                 print(reply if isinstance(reply, str) else json.dumps(reply))  # Kiro takes plain text.
                 return 0
             reply = hook_reply(arguments.harness, payload, arguments.format)

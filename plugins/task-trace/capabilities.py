@@ -25,9 +25,7 @@ HARNESSES = {
                "session_ai": True, "jump": "none", "verified": "fixtures"},
     "opencode": {"label": "OpenCode", "history": None, "hooks": "~/.config/opencode/plugins/task-trace.js",
                  "session_ai": True, "jump": "none", "verified": "fixtures"},
-    # Claude Code–compatible hooks, per their documentation; not run on this Mac.
-    "factory-droid": {"label": "Factory Droid", "history": None, "hooks": "~/.factory/settings.json",
-                      "session_ai": True, "jump": "none", "verified": "docs"},
+    # Claude Code–compatible hooks.
     "qwen-code": {"label": "Qwen Code", "history": None, "hooks": "~/.qwen/settings.json",
                   "session_ai": True, "jump": "none", "verified": "docs"},
     "codebuddy": {"label": "CodeBuddy Code", "history": None, "hooks": "~/.codebuddy/settings.json",
@@ -35,7 +33,8 @@ HARNESSES = {
     # Have hooks or plugins in another format; listed when found, not connected yet.
     "copilot-cli": {"label": "GitHub Copilot CLI", "history": None, "hooks": "~/.copilot/hooks/task-trace.json", "session_ai": True, "jump": "none", "verified": "docs"},
     "devin": {"label": "Devin (CLI / Desktop)", "history": None, "hooks": "~/.config/devin/config.json", "session_ai": True, "jump": "none", "verified": "docs"},
-    "cline": {"label": "Cline", "history": None, "hooks": "~/.cline/hooks", "session_ai": True, "jump": "none", "verified": "docs"},
+    # The VS Code extension only: the CLI runs hooks but never hands their output to the model.
+    "cline": {"label": "Cline (VS Code)", "history": None, "hooks": "~/Documents/Cline/Hooks", "session_ai": True, "jump": "none", "verified": "docs"},
     "kiro": {"label": "Kiro", "history": None, "hooks": "~/.kiro/hooks/task-trace.json", "session_ai": True, "jump": "none", "verified": "docs"},
     # Own hook formats, converted by extra_harnesses; per their documentation, not run on this Mac.
     "trae": {"label": "Trae", "history": None, "hooks": "~/.trae/hooks.json", "session_ai": True, "jump": "none", "verified": "docs"},
@@ -43,6 +42,8 @@ HARNESSES = {
     "amp": {"label": "Amp", "history": None, "hooks": "~/.config/amp/plugins/task-trace.ts", "session_ai": True, "jump": "none", "verified": "docs"},
     "kilo": {"label": "Kilo Code", "history": None, "hooks": "~/.config/kilo/plugin/task-trace.js", "session_ai": True, "jump": "none", "verified": "docs"},
 }
+from harnesses import RETIRED  # noqa: E402  (tools no longer supported; hooks removed on uninstall)
+
 SUPPORTED_ONLY_WHEN_FOUND = {k for k, v in HARNESSES.items() if not v["hooks"] and not v["history"]}
 
 
@@ -84,6 +85,7 @@ def hook_state(harness, home=None, expected=None):
     if not isinstance(hooks, dict):
         return "not_installed"
     found = None
+    owned_events = set()
     for event, groups in hooks.items():
         for group in groups if isinstance(groups, list) else []:
             for handler in (group.get("hooks", [group]) if isinstance(group, dict) else []):
@@ -101,6 +103,14 @@ def hook_state(harness, home=None, expected=None):
                     if harness == "claude-code" and event == "PreToolUse" and "AskUserQuestion" not in str(group.get("matcher", "")):
                         return "outdated"  # Written before questions were watched; a repair adds them.
                     found = "installed"
+                    owned_events.add(event)
+    try:
+        from harness_config import definitions
+        wanted = set(definitions(harness))
+    except Exception:
+        wanted = set()
+    if found == "installed" and wanted - owned_events:
+        return "outdated"  # Written before Task Trace listened to all of these events; a repair adds them.
     return found or "not_installed"
 
 
@@ -109,6 +119,8 @@ def _whole_state(harness, home):
     spec = extra_harnesses.SPECS[harness]
     path = Path(spec["config"].replace("~", str(home), 1))
     if spec["shape"] == "scripts":
+        if extra_harnesses.left_in_retired(harness, home):
+            return "outdated"  # Scripts left in a folder no longer supported (Cline's CLI); a repair removes them.
         path = path / next(iter(spec["events"]))
     try:
         return "installed" if extra_harnesses.owns(path.read_text(), harness) else "not_installed"
@@ -134,7 +146,7 @@ def detect(importer_status=None, codex_hooks=None, home=None, expected=None):
     home = Path(home or Path.home())
     importer_status = importer_status or {}
     binaries = {"codex": "codex", "claude-code": "claude", "gemini-cli": "gemini", "cursor": "cursor-agent", "opencode": "opencode",
-                "factory-droid": "droid", "qwen-code": "qwen", "codebuddy": "codebuddy",
+                "qwen-code": "qwen", "codebuddy": "codebuddy",
                 "copilot-cli": "copilot", "kiro": "kiro-cli", "junie": "junie", "amp": "amp",
                 "kilo": "kilo", "devin": "devin"}
     apps = {"codex": ["/Applications/ChatGPT.app", "/Applications/Codex.app"], "claude-code": ["/Applications/Claude.app"],
@@ -142,8 +154,8 @@ def detect(importer_status=None, codex_hooks=None, home=None, expected=None):
             "devin": ["/Applications/Devin.app"], "kiro": ["/Applications/Kiro.app"],
             "trae": ["/Applications/Trae.app", "/Applications/Trae CN.app"]}
     # Config folders a tool creates on first run (none of them is created by Task Trace).
-    folders = {"factory-droid": "~/.factory", "qwen-code": "~/.qwen", "codebuddy": "~/.codebuddy",
-               "cline": "~/.cline", "devin": "~/.config/devin", "kiro": "~/.kiro", "trae": "~/.trae",
+    folders = {"qwen-code": "~/.qwen", "codebuddy": "~/.codebuddy",
+               "devin": "~/.config/devin", "kiro": "~/.kiro", "trae": "~/.trae",
                "junie": "~/.junie", "amp": "~/.config/amp", "kilo": "~/.config/kilo",}
     result = []
     for harness, spec in HARNESSES.items():
@@ -152,10 +164,10 @@ def detect(importer_status=None, codex_hooks=None, home=None, expected=None):
         present = bool(history or (binaries.get(harness) and shutil.which(binaries[harness]))
                        or any(Path(app).exists() for app in apps.get(harness, []))
                        or (harness in folders and Path(folders[harness].replace("~", str(home), 1)).is_dir()))
-        if harness == "cline" and not present:
-            # The VS Code / Cursor extension.
+        if harness == "cline":
+            # The extension, in VS Code or an editor built on it.
             present = any(any((home / editor / "extensions").glob("saoudrizwan.claude-dev-*"))
-                          for editor in (".vscode", ".cursor") if (home / editor / "extensions").is_dir())
+                          for editor in (".vscode", ".vscode-oss", ".cursor", ".windsurf") if (home / editor / "extensions").is_dir())
         if harness in SUPPORTED_ONLY_WHEN_FOUND and not present:
             continue  # Not connectable yet: only worth a line when it is on this Mac.
         hooks = hook_state(harness, home, expected)

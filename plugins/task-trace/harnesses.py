@@ -20,6 +20,10 @@ CLAUDE_COMPATIBLE = {
     "qwen-code": "~/.qwen/settings.json",
     "codebuddy": "~/.codebuddy/settings.json",
 }
+# No longer supported. Their hooks are ignored if still installed, and removed by "Uninstall Task Trace".
+# Factory Droid: the interactive UI needs a Factory account to test, and `droid exec` sends no prompt event.
+RETIRED = {"factory-droid": "Factory Droid"}
+
 DEFAULT_FORMATS = {"codex": "codex", "claude-code": "claude-code", "cursor": "cursor",
                    "gemini-cli": "gemini", "opencode": "generic", "kilo": "generic",
                    "devin": "claude-code", **{name: "claude-code" for name in CLAUDE_COMPATIBLE}}
