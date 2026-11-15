@@ -147,6 +147,14 @@ struct TraceDecision: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
+/// One of the task's major periods of work, as the session AI names it; the last one is current.
+struct TraceStage: Codable, Identifiable, Equatable, Sendable {
+    let title: String
+    let startedAt: String?
+    var id: String { title }
+    enum CodingKeys: String, CodingKey { case title, startedAt = "started_at" }
+}
+
 /// A finished sub-goal: its steps collapse into one line in the path.
 struct TracePhase: Codable, Identifiable, Equatable, Sendable {
     let id: String
@@ -364,10 +372,11 @@ struct TraceTask: Codable, Identifiable, Equatable, Sendable {
     let liveCapture: Bool
     let firstRequest: String
     let phases: [TracePhase]
+    let stages: [TraceStage]
 
     enum CodingKeys: String, CodingKey {
         case id, title, pinned, tag, summary, status, notes, revision, nodes, decisions, cwd, harness, visibility, hidden, jump, origin
-        case firstRequest = "first_request", phases
+        case firstRequest = "first_request", phases, stages
         case workItems = "work_items", lastSummaryAt = "last_summary_at", nextStep = "next_step", aiTitle = "ai_title"
         case titleDisplaySource = "title_display_source", aiSuggestions = "ai_suggestions", manualFields = "manual_fields"
         case hostRecap = "host_recap", sessionTitle = "session_title", summarizedAt = "summarized_at", liveCapture = "live_capture"
@@ -419,6 +428,7 @@ struct TraceTask: Codable, Identifiable, Equatable, Sendable {
         liveCapture = try values.decodeIfPresent(Bool.self, forKey: .liveCapture) ?? false
         firstRequest = try values.decodeIfPresent(String.self, forKey: .firstRequest) ?? ""
         phases = try values.decodeIfPresent([TracePhase].self, forKey: .phases) ?? []
+        stages = try values.decodeIfPresent([TraceStage].self, forKey: .stages) ?? []
     }
 }
 

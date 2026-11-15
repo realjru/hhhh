@@ -550,16 +550,13 @@ struct TaskTraceRootView: View {
             if drafts[key] == nil { drafts[key] = task.title }
         }
         if task.jump != nil {
-            Button(task.jump?.label ?? L("打开原会话", "Open original session")) { openSession(task.id) }
+            Button(L("在终端中恢复会话", "Resume Session in Terminal")) { openSession(task.id) }
         }
         Divider()
         if task.hidden {
             Button(L("在列表中显示", "Show in list")) { setVisibility(task.id, "shown") }
         } else {
             Button(L("隐藏", "Hide")) { setVisibility(task.id, "hidden") }
-        }
-        if task.visibility != "auto" {
-            Button(L("恢复自动显示规则", "Restore automatic visibility")) { setVisibility(task.id, "auto") }
         }
         Button(L("添加便签", "Add note")) {
             expandTask(task.id)
@@ -587,8 +584,8 @@ struct TaskTraceRootView: View {
             }
             overview(task)
             notesBlock(task)
-            trace(task)
-            detailActions(task)
+            stagesView(task)
+            conversation(task)
         }
         // Seen once the card has been open for a moment.
         .task(id: task.id + ":" + unread.joined(separator: ",")) {
@@ -605,7 +602,7 @@ struct TaskTraceRootView: View {
         let recapOnly = task.status.isEmpty && (task.hostRecap ?? "").isEmpty == false
         VStack(alignment: .leading, spacing: 6) {
             if !task.summary.isEmpty || isEditing(.summary, taskID: task.id) {
-                labeled("scope", color: .secondary, help: L("目标与背景", "Goal and background"), fix: (task, "summary")) { editableText(.summary, task: task) }
+                labeled("scope", color: .secondary, help: L("背景", "Background"), fix: (task, "summary")) { editableText(.summary, task: task) }
             } else if !task.firstRequest.isEmpty {
                 labeled("quote.opening", color: .secondary, help: L("会话的第一个请求（原话，不是归纳）", "The session's first request (verbatim, not a summary)")) {
                     expandable(L("最初的请求：", "First request: ") + task.firstRequest, key: task.id + "::first", color: .secondary, lines: 2,
@@ -675,7 +672,7 @@ struct TaskTraceRootView: View {
         if isEditing(.notes, taskID: task.id) {
             editor(.notes, task: task)
         } else if task.notes.isEmpty {
-            EmptyView()  // Add a note from the edit menu (✎) at the bottom of the card.
+            EmptyView()  // Add a note from the card's right-click menu.
         } else {
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: "note.text").font(.system(size: 11)).foregroundStyle(.secondary).padding(.top, 2)
@@ -902,6 +899,70 @@ struct TaskTraceRootView: View {
         .background(alignment: .leading) { connector(isLast) }
     }
 
+    /// The task's major stages, oldest first; the last one is where it stands now.
+    @ViewBuilder
+    private func stagesView(_ task: TraceTask) -> some View {
+        if !task.stages.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(task.stages.enumerated()), id: \.element.id) { index, stage in
+                    let current = index == task.stages.count - 1
+                    HStack(alignment: .firstTextBaseline, spacing: 9) {
+                        Circle().fill(current ? Color.accentColor : Color.secondary.opacity(0.4))
+                            .frame(width: 7, height: 7)
+                        Text(stage.title)
+                            .font(current ? .callout.weight(.medium) : .callout)
+                            .foregroundStyle(current ? Color.primary : Color.secondary)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.bottom, current ? 0 : 9)
+                    .background(alignment: .leading) { connector(current) }
+                }
+            }
+            .help(L("任务的主要阶段，最后一个是现在所处的阶段", "The task's major stages; the last one is the current stage"))
+        }
+    }
+
+    /// The conversation itself, one line per turn, for when the card is not enough. Folded by default.
+    @ViewBuilder
+    private func conversation(_ task: TraceTask) -> some View {
+        let nodes = task.nodes
+        if !nodes.isEmpty {
+            let key = task.id + "::turns"
+            let open = expandedLists.contains(key)
+            // One saved text per turn; older cards grouped several turns into one point.
+            let turns = max(nodes.reduce(0) { $0 + $1.sources.count }, nodes.count)
+            VStack(alignment: .leading, spacing: 8) {
+                Button {
+                    if open { expandedLists.remove(key) } else { expandedLists.insert(key) }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: open ? "chevron.down" : "chevron.right").font(.system(size: 9, weight: .semibold))
+                        Text(L("对话 \(turns) 轮", turns == 1 ? "1 turn" : "\(turns) turns")).font(.caption.weight(.medium))
+                    }
+                    .foregroundStyle(.secondary)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(L("每一轮的原话；点开某一轮看完整内容", "Each turn's original text; open one to read it in full"))
+                if open {
+                    let allKey = task.id + "::turns-all"
+                    let shown = expandedLists.contains(allKey) || nodes.count <= 8 ? nodes : Array(nodes.suffix(8))
+                    if shown.count < nodes.count {
+                        Button(L("显示更早的 \(nodes.count - shown.count) 轮", "Show \(nodes.count - shown.count) earlier turns")) {
+                            expandedLists.insert(allKey)
+                        }
+                        .buttonStyle(.borderless).font(.caption)
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(shown.enumerated()), id: \.element.id) { index, node in
+                            timelineNode(node, task: task, isLast: index == shown.count - 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     private func trace(_ task: TraceTask) -> some View {
         let entries = pathRows(task)
@@ -1068,10 +1129,6 @@ struct TaskTraceRootView: View {
                             sourceView(source, task: task)
                         }
                         if node.sources.isEmpty { Text(L("没有保存原文", "No original text saved")).font(.caption).foregroundStyle(.secondary) }
-                        if let jump = task.jump {
-                            Button(jump.url != nil ? jump.label : L("在终端恢复会话", "Resume session in Terminal")) { openSession(task.id) }
-                                .buttonStyle(.borderless).font(.caption)
-                        }
                     }
                     .padding(10)
                     .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
@@ -1092,7 +1149,7 @@ struct TaskTraceRootView: View {
         Button(L("复制", "Copy")) { copy(node.summary, marker: node.id) }
         foldBeforeButton(node.id, task: task)
         if task.jump != nil {
-            Button(task.jump?.label ?? L("打开原会话", "Open original session")) { openSession(task.id) }
+            Button(L("在终端中恢复会话", "Resume Session in Terminal")) { openSession(task.id) }
         }
         Divider()
         Button(L("删除", "Delete"), role: .destructive) {
@@ -1274,49 +1331,6 @@ struct TaskTraceRootView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func detailActions(_ task: TraceTask) -> some View {
-        HStack(spacing: 14) {
-            Button {
-                beginEditing(.notes, task: task)
-            } label: { Image(systemName: "note.text.badge.plus") }
-            .buttonStyle(.borderless)
-            .hoverLabel(L("添加便签", "Add note"))
-            if let jump = task.jump {
-                // Same terminal icon as the copy button (without its badge) when it resumes in Terminal.
-                Button { openSession(task.id) } label: { Image(systemName: jump.url == nil ? "terminal" : "arrow.up.forward.app") }
-                    .buttonStyle(.borderless)
-                    .hoverLabel(jump.label)
-                if let command = jump.command {
-                    Button { copy(command, marker: command) } label: {
-                        if copiedValue == command {
-                            Image(systemName: "checkmark")
-                        } else {
-                            // A terminal with a small copy badge: copies the command, does not run it.
-                            Image(systemName: "terminal")
-                                .overlay(alignment: .bottomTrailing) {
-                                    Image(systemName: "doc.on.doc.fill")
-                                        .font(.system(size: 7, weight: .bold))
-                                        .padding(1)
-                                        .background(Color(nsColor: .windowBackgroundColor), in: Circle())
-                                        .offset(x: 4, y: 3)
-                                }
-                        }
-                    }
-                    .buttonStyle(.borderless)
-                    .hoverLabel(copiedValue == command ? L("已复制", "Copied") : L("复制恢复命令", "Copy resume command"))
-                }
-            }
-            Spacer(minLength: 0)
-            Button { model.closeTask(task.id) } label: {
-                Image(systemName: "chevron.up").font(.system(size: 10))
-            }
-            .buttonStyle(.borderless)
-            .hoverLabel(L("收起", "Collapse"))
-        }
-        .foregroundStyle(.secondary)
-        .padding(.top, 2)
-    }
-
     private func topicSuggestion(_ suggestion: TopicSuggestion, task: TraceTask) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(L("主题似乎变了，建议改名为「\(suggestion.title)」", "The topic seems to have changed; rename to “\(suggestion.title)”?")).font(.callout).textSelection(.enabled)
@@ -1483,7 +1497,7 @@ private enum TraceEditableField: String, CaseIterable {
     var label: String {
         switch self {
         case .title: return L("名称", "Name")
-        case .summary: return L("目标", "Goal")
+        case .summary: return L("背景", "Background")
         case .status: return L("进展", "Status")
         case .nextStep: return L("下一步", "Next step")
         case .notes: return L("便签", "Note")
@@ -1502,7 +1516,7 @@ private enum TraceEditableField: String, CaseIterable {
 
 private func fieldLabel(_ field: String) -> String {
     switch field {
-    case "summary": return L("目标", "Goal")
+    case "summary": return L("背景", "Background")
     case "status": return L("进展", "Status")
     case "next_step": return L("下一步", "Next step")
     default: return field

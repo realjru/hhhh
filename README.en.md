@@ -13,7 +13,7 @@
 
 [Why](#why) · [Install](#install) · [Supported tools](#supported-ai-tools) · [FAQ](#faq) · [中文](README.md)
 
-<img src="docs/images/task-trace-en.png" width="420" alt="Task Trace window: the open task shows its goal, status, next step and path; below, the other tasks in flight are grouped by tool, each with its status">
+<img src="docs/images/task-trace-en.png" width="420" alt="Task Trace window: the open task shows its goal, status, next step and stages; below, the other tasks in flight are grouped by tool, each with its status">
 
 <sub>Demo data: six tasks in flight. The open one is waiting for your decision; among the others, one needs an approval, one has a new reply, and one is still running.</sub>
 
@@ -36,18 +36,22 @@ The answers are buried in long chat logs, and you dig through them on every swit
 
 **First, see what needs you.** Sessions from every AI tool (Codex, Claude Code, Gemini CLI and 12 more) share one list: pinned tasks on top, the rest grouped by tool, with search and filters. Each task shows only its most urgent status: Needs approval, Needs answer, Your call, Failed, New reply, Working… "N new" marks new progress.
 
-**Then open the card.** Each part of it answers one question:
+**Then open the card.** It is three lines and a line of stages, like this:
+
+> ◎ A WeChat-like app where several AI agents work together
+> ⚑ The desktop and terminal apps are mostly done; polishing and testing
+> ↳ Rethink the approach where testing went badly
+>
+> ● Build desktop and TUI　● Polish the UI　**● Test**
 
 | You want to know | Look at |
 | --- | --- |
-| What is this for? | **Goal** |
-| How far along is it? | **Status**: where the whole task stands, not what the last turn did |
+| What is this for? | **Goal**: what the whole project makes |
+| How far along is it? | **Status**: which big parts are done and what kind of work is going on |
 | What's next, and who is it waiting on? | **Next step**; when it waits on you, the list says "Your call" |
-| What did we decide? | **Decisions** still in force; a changed decision is struck through with "→ Now: …" |
-| How did it get here? | **Path**: milestones, changes of direction and problems in order; older points fold away |
-| How do we test here, which tools? | **Agreements**, behind "N agreements" at the top right of the path |
+| How did it get here? | **Stages**: the task's major stages in order; the last one is where it is now |
 
-**Dig deeper only when you need to.** Click a point on the path to read what you and the AI said in that turn, or jump straight back to the session.
+**Dig deeper only when you need to.** Open "N turns" at the bottom of the card to see what you said in each turn, and open a turn for the full text; right-click the task to resume the original session in Terminal.
 
 ## Who writes the card
 
@@ -57,20 +61,19 @@ The one that knows best what just happened is the AI working in that session, so
 flowchart LR
     A["You send a message"] --> B["Hooks hand the AI<br>this session's card"]
     B --> C["The AI works"]
-    C --> D["Before replying, it submits<br>what changed this turn"]
+    C --> D["If anything changed, it submits<br>the whole card before replying"]
     D --> E{"Checked by code"}
     E -- passes --> F["Card updated"]
     E -- sent back with the reason --> C
 ```
 
-Hooks are extension points built into each AI tool: when a session starts, when you send a message, when it runs a tool and when it finishes a reply, the tool runs a Task Trace command. The checks include:
+Hooks are extension points built into each AI tool: when a session starts, when you send a message, when it runs a tool and when it finishes a reply, the tool runs a Task Trace command. The AI updates the card only when the task's direction, overall progress, next step or stage changes, and sends the whole card each time. Code checks that:
 
-- only choices you adopted, implemented or verified count as decisions, not options still under discussion;
-- a change of mind must reference and replace the old decision, which is kept;
-- when decisions pile up they must be merged by topic, each merged decision in one line;
+- goal, status and next step are one line each, at most 64 Latin (32 Chinese) characters, not a list; at most 6 stages of up to 24 Latin (12 Chinese) characters;
+- nothing specific from the turn is named (features, files, numbers, test results): those stay in the conversation;
 - the AI cannot change what you locked.
 
-**You have the last word.** Double-click the name, goal, status, next step, a path point or a decision to edit it. Edited text is locked and the AI no longer rewrites it; unlock it any time to hand it back.
+**You have the last word.** Double-click the name, goal, status or next step to edit it. Edited text is locked and the AI no longer rewrites it; unlock it any time to hand it back.
 
 > [!IMPORTANT]
 > **The card is sent to the model your AI tool uses**, as part of the prompt alongside your conversation. Apart from that, Task Trace sends nothing anywhere.
@@ -92,7 +95,7 @@ The full rules are in the [summary contract](docs/summary-contract.md) (Chinese)
 | Cline (VS Code extension) | 📄 | Runs inside VS Code and similar editors; not tested yet |
 | Cursor, Devin, Kiro, Trae, Amp | 📄 | All require a vendor login to call a model. Trae needs Hooks turned on in its settings |
 
-- **Without hooks**: past Codex, Claude Code and Gemini CLI sessions are listed too (their session records are read, never modified), but no AI keeps their cards, and the path shows the last 3 turns.
+- **Without hooks**: past Codex, Claude Code and Gemini CLI sessions are listed too (their session records are read, never modified), but no AI keeps their cards; only the turns are shown.
 - **A tool not in the list**: if it has hooks, connect it under Settings → "AI tools" → "Add another tool…", which can give you instructions to paste to that tool's AI so it sets itself up.
 - **Not supported**: Aider and Zed have no hooks; the hook output of Cline CLI, Windsurf, Augment, Crush, Goose and iFlow CLI never reaches the AI's context; Factory Droid's interactive UI needs a Factory account so it can't be verified, and its scripted mode (`droid exec`) sends no prompt event.
 
@@ -106,6 +109,7 @@ Config file locations and detection details are in the [integration notes](docs/
 **Homebrew**
 
 ```sh
+brew trust --cask realjru/tap/task-trace    # Homebrew 7+ requires trusting casks from third-party taps; skip on older versions
 brew install --cask realjru/tap/task-trace
 ```
 
@@ -184,13 +188,12 @@ Scripted runs (`codex exec`, `claude -p`), sub-agents, sessions in scratch folde
 </details>
 
 <details>
-<summary><b>What do the colors and marks on the path mean?</b></summary>
+<summary><b>What are stages and turns? How do I get back to the session?</b></summary>
 
-- Dots: orange for decisions, green for milestones, purple for changes of direction, red for problems or rework, gray for ordinary progress, and a hollow blue ring for new progress not yet summarized.
-- Only the latest rows show by default; earlier ones fold into "Show N earlier points", and finished phases collapse into one row.
-- Same-topic decisions merged into one show "Merged from N"; click to see the originals.
-- "N new" in the list marks new progress; opening the card marks it read. Each card also has a note only you can write.
-- Back to the session: Codex sessions open in Codex Desktop, or copy the `codex resume` command; Claude Code sessions resume in Terminal. Tools only offer links to a session, never to a single message.
+- Stages are the task's major periods of work as the AI names them; a stage is added only when the main activity changes. The blue dot is the current stage.
+- "N turns" is folded by default: each turn shows what you said; open one for the full text. "N new" in the list marks a new turn; opening the card marks it read.
+- Each card also has a note only you can write (right-click → Add Note).
+- Back to the session: right-click → "Resume Session in Terminal", the same for every tool: it opens Terminal in the project folder and runs that tool's own resume command. Available for Codex, Claude Code, Qwen Code, CodeBuddy, Copilot CLI, Junie, OpenCode, Kilo Code and Amp. Gemini CLI resumes by list position only, Cursor, Kiro and Devin sessions may come from their editors, and Trae and Cline have no CLI, so they don't offer it rather than open the wrong session.
 
 </details>
 

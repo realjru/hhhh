@@ -179,9 +179,6 @@ class Companion:
         if not target:
             raise ValueError("这个来源没有可用的跳转入口。")
         import portable
-        if target.get("url"):
-            portable.open_url(target["url"])
-            return {"opened": "url"}
         portable.open_terminal(target["command"], Path(self.store.data_dir) / "open-session")
         return {"opened": "terminal"}
 

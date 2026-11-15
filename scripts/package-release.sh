@@ -44,7 +44,7 @@ cask "task-trace" do
   desc "Local task cards for AI coding sessions across tools"
   homepage "${URL_BASE%/releases/download/*}"
 
-  depends_on macos: ">= :sonoma"
+  depends_on macos: :sonoma
 
   app "Task Trace.app"
 

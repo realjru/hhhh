@@ -213,27 +213,35 @@ def _in_folder(cwd, command):
     return ("cd /d %s && " if portable.WINDOWS else "cd %s && ") % portable.quote([cwd]) + line
 
 
-def jump_target(harness, session_id, cwd, origin=None, codex_app=None):
-    """Where 'open in the original session' can really go, or None.
+# How to reopen a session by its id, the same way for every tool: in a terminal, in the session's folder.
+# Only tools whose hooks come from the same program that can resume the session (checked with each CLI's
+# --help, 2026-11-15). Gemini CLI resumes by list position, not id; Cursor, Kiro and Devin share their hooks
+# with an editor whose sessions the CLI cannot open; Trae and Cline have no CLI.
+RESUME = {
+    "codex": ["codex", "resume", "{id}"],
+    "claude-code": ["claude", "--resume", "{id}"],
+    "qwen-code": ["qwen", "--resume", "{id}"],
+    "codebuddy": ["codebuddy", "--resume", "{id}"],
+    "copilot-cli": ["copilot", "--resume={id}"],
+    "junie": ["junie", "--resume", "--session-id={id}"],
+    "opencode": ["opencode", "--session", "{id}"],
+    "kilo": ["kilo", "--session", "{id}"],
+    "amp": ["amp", "threads", "continue", "{id}"],
+}
 
-    Granularity is the session: none of these hosts exposes a link to a single
-    message. The trace point itself shows the saved text of that turn.
-    """
-    if not session_id:
+
+def jump_target(harness, session_id, cwd, origin=None, codex_app=None):
+    """Reopen the session in a terminal (session granularity: no host links to a single message), or None."""
+    template = RESUME.get(harness)
+    if not session_id or not template:
         return None
-    if harness == "codex":
-        target = {"granularity": "session", "label": "在 Codex 中打开"}
-        if codex_app is None:
-            codex_app = Path("/Applications/ChatGPT.app").exists() or Path("/Applications/Codex.app").exists()
-        if codex_app and origin in (None, "interactive", "archived"):
-            target["url"] = "codex://threads/" + session_id
-        if shutil.which("codex"):
-            target["command"] = _in_folder(cwd, ["codex", "resume", session_id])
-        return target if ("url" in target or "command" in target) else None
+    program = template[0]
     if harness == "claude-code":
-        qlaude = Path.home() / ".qlaude" / "qlaude"
-        launcher = str(qlaude) if qlaude.is_file() else ("claude" if shutil.which("claude") else None)
-        if launcher:
-            return {"granularity": "session", "label": "在终端中恢复 Claude Code 会话",
-                    "command": _in_folder(cwd, [launcher, "--resume", session_id])}
-    return None
+        qlaude = Path.home() / ".qlaude" / "qlaude"  # The person's own Claude Code launcher, when there is one.
+        program = str(qlaude) if qlaude.is_file() else program
+    if program == template[0] and not shutil.which(program):
+        return None
+    command = [program] + [part.replace("{id}", session_id) for part in template[1:]]
+    return {"granularity": "session", "label": "在终端中恢复会话", "command": _in_folder(cwd, command)}
+
+

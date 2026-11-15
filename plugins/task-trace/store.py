@@ -212,6 +212,9 @@ class TaskTraceStore:
                 connection.execute("ALTER TABLE tasks ADD COLUMN last_review_at TEXT")
             if "next_owner" not in columns:
                 connection.execute("ALTER TABLE tasks ADD COLUMN next_owner TEXT")
+            # The task's major stages, oldest first (the last is current): [{"title", "started_at"}].
+            if "stages_json" not in columns:
+                connection.execute("ALTER TABLE tasks ADD COLUMN stages_json TEXT NOT NULL DEFAULT '[]'")
             # A "why" that only said who decided ("用户要求") carried no reason; basis already records it.
             connection.execute("UPDATE trace_decisions SET rationale='' WHERE trim(rationale) IN "
                                "('用户要求','用户要求。','用户决定','用户指定','the user asked','user request','user requested')")
@@ -394,6 +397,7 @@ class TaskTraceStore:
         )}
         task["last_review_at"] = row["last_review_at"] if "last_review_at" in row.keys() else None
         task["next_owner"] = row["next_owner"] if "next_owner" in row.keys() else None
+        task["stages"] = json.loads(row["stages_json"] or "[]") if "stages_json" in row.keys() else []
         task["pinned"] = bool(row["pinned"])
         task["topic_suggestion"] = (
             {"title": row["suggestion_title"], "reason": row["suggestion_reason"]}

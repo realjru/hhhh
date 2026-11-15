@@ -31,7 +31,13 @@ TRACE_KINDS = ("progress", "milestone", "pivot", "issue")
 WEIGHTS = ("key", "normal", "minor")
 TOPIC = ("same", "refined", "shifted")
 FIELD_LIMITS = {"title": 48, "goal": 160, "status": 160, "next": 140}
-TOP_KEYS = {"title", "goal", "status", "next", "next_owner", "topic", "topic_note", "decisions", "work", "trace", "phases", "review"}
+# The card is for recall at a glance: one short line each (display width; a Chinese character counts 2,
+# so about 32 Chinese characters or 64 Latin ones), and a few short stage names.
+LINE_WIDTH = 64
+STAGE_WIDTH = 24
+MAX_STAGES = 6
+TOP_KEYS = {"title", "goal", "status", "next", "next_owner", "topic", "topic_note", "decisions", "work", "trace", "phases",
+            "review", "stages"}
 # A full review of goal, status and every decision is required this often (turns), and at
 # once when many decisions have piled up without one: rules alone do not get it done.
 REVIEW_EVERY = int(os.environ.get("TASK_TRACE_REVIEW_EVERY", "8"))  # Lower only in test labs.
@@ -113,126 +119,50 @@ def safe(text):
 
 
 def card(connection, store, task_id, current_node=None, title_mode="ai"):
-    """Return (text, aliases). The text is what the session AI sees."""
+    """Return (text, task). The text is what the session AI sees: the recall card, nothing else.
+
+    Only what the user needs to pick the task up again: name, goal, status, next step and the
+    task's major stages. Details stay in the conversation; the card is rewritten whole each time.
+    """
     task = store._full_task(connection, task_id)
-    turns = _turns(connection, task_id)
     locks = set(task["manual_fields"])
-    lines = []
+
     def fixed(text, is_fixed):
         text = safe(text)
         return "<fixed>%s</fixed>" % text if is_fixed else text
 
     if task["title_source"] == "user":
-        name, name_note = fixed(task["title"], True), "set by the user; give title only as a suggestion on a clear topic shift"
-    elif title_mode == "session":
-        name, name_note = safe(task.get("ai_title") or task["title"]), "shows the host session title; still give a short AI name as a fallback"
+        name, name_note = fixed(task["title"], True), "named by the user"
     elif task.get("ai_title"):
-        name, name_note = safe(task["ai_title"]), "AI name"
+        name, name_note = safe(task["ai_title"]), "your earlier name"
     else:
-        name, name_note = safe(task["title"]), "provisional, give a short task name"
-    lines.append("Name: %s (%s)" % (name, name_note))
-    # How each field is written sits next to it: rules far away in the brief were not followed.
-    owner = task.get("next_owner") or "?"
-    for label, field in (("Goal — the whole task's outcome and why; no approach, phase or order", "summary"),
-                         ("Status — where the whole task stands now (what works, what is verified, what is open); not this turn's changes", "status"),
-                         ("Next — the next step; next_owner says who it waits on (now: %s)" % owner, "next_step")):
-        value = clip(task.get(field) or "", 120)
-        lines.append("%s:\n  %s" % (label, fixed(value, field in locks) if value else "—"))
-    active = [d for d in task["decisions"] if d["status"] == "accepted"]
-    # All of them: a decision the AI cannot see is one it can never supersede.
-    for heading, category in (("Product decisions in force — check each against this turn; supersede or revoke any that no longer hold:", "product"),
-                              ("Working agreements (how to work: testing, tools, process):", "practice")):
-        group = [d for d in active if d.get("category", "product") == category]
-        if group:
-            lines.append(heading)
-            if len(group) > 40:
-                lines.append("  (%d older ones not shown)" % (len(group) - 40))
-            for decision in group[-40:]:
-                lines.append("  %s %s" % (alias(decision["id"]), fixed(clip(decision["statement"], 110), ("decision:" + decision["id"]) in locks)))
-    work = task["work_items"]
-    open_items = [w for w in work if w["state"] in ("todo", "doing", "blocked", "paused")]
-    done = [w for w in work if w["state"] == "done"]
-    if open_items or done:
-        # Unfinished work only; finished work is already in the path.
-        lines.append("Open work items (%d more are done):" % len(done) if open_items else "Work items: all %d done" % len(done))
-        for item in open_items[:12]:
-            note = (": " + clip(item["note"], 30)) if item["state"] in ("blocked", "paused") and item.get("note") else ""
-            set_by = ", set by user" if item.get("basis") == "manual" else ""
-            text = fixed(clip(item["text"], 60), ("work:" + item["id"]) in locks)
-            lines.append("  %s [%s%s] %s%s" % (alias(item["id"]), item["state"], set_by, text, note))
-    done_phases = {p["id"]: p for p in task.get("phases", []) if p["state"] == "done"}
-    if done_phases:
-        lines.append("Completed phases: " + "; ".join("%s %s" % (alias(pid), fixed(clip(p["title"], 40), p.get("summary_source") == "manual"))
-                                             for pid, p in list(done_phases.items())[-5:]))
-    steps = [n for n in task["nodes"] if (n["summarized_at"] or n["summary_source"] in ("manual", "fold"))
-             and n.get("phase_id") not in done_phases]
-    if steps:
-        lines.append("Steps not in a finished phase (fold new progress on the same sub-goal into its step; do not start another):")
-        if len(steps) > 20:
-            lines.append("  (%d older steps not shown)" % (len(steps) - 20))
-        for node in steps[-20:]:
-            # Text Task Trace merged mechanically reads badly; ask for one short step instead.
-            note = " (merged automatically: rewrite as one short step)" if node["summary_source"] == "fold" else ""
-            lines.append("  %s [%s] %s%s" % (alias(node["id"]), node["kind"],
-                                             fixed(clip(node["summary"], 50), node["summary_source"] == "manual"), note))
-        if len(steps) > TIDY_AFTER:
-            # Grouping does not happen unless it is asked for explicitly.
-            lines.append("  Tidy-up due, include it in this update: the steps before %s are not grouped. Gather each finished "
-                         "sub-goal among them into a phase of 2+ steps (title: what it achieved), and squash attempts with "
-                         "their fixes. Leave the latest %d steps as they are." % (alias(steps[-KEEP_RECENT]["id"]), KEEP_RECENT))
-    # Automatically merged text, wherever it is (also inside finished phases).
-    stitched = [n for n in task["nodes"] if n["summary_source"] == "fold" and n.get("phase_id") in done_phases]
-    if stitched:
-        lines.append("Needs rewriting (merged automatically; rewrite each as one short step with {\"turn\":\"n…\",\"text\":\"…\"}):")
-        for node in stitched[-8:]:
-            lines.append("  %s %s" % (alias(node["id"]), safe(clip(node["summary"], 60))))
-    # Decisions written as lists (often earlier merges): one line each, the merged originals keep the details.
-    wordy = [d for d in task["decisions"] if d["status"] == "accepted" and len(d["statement"]) > MERGED_LIMIT
-             and ("decision:" + d["id"]) not in task["manual_fields"]]
-    if wordy:
-        lines.append("Too long (reword each to one line of at most %d characters, the topic and its current choice: "
-                     "{\"id\":\"d…\",\"text\":\"…\"}): %s" % (MERGED_LIMIT, ", ".join(alias(d["id"]) for d in wordy[:8])))
-    pending = []
-    for node in task["nodes"]:
-        if node["summarized_at"] or node["summary_source"] in ("manual", "fold"):
-            continue
-        if node["id"] == current_node:
-            continue
-        turn = turns.get(node["id"])
-        request = clip((turn or {}).get("prompt") or "", 50)
-        pending.append("  %s %s%s" % (alias(node["id"]), (turn or {}).get("prompt_at", node["created_at"])[5:16].replace("T", " "),
-                                      (" user: " + safe(request)) if request else " " + safe(clip(node["summary"], 50))))
-    if pending:
-        lines.append("Unsummarized turns (add them to a step's turns, or start a new step):")
-        lines.extend(pending[-8:])
-        if len(pending) > 8:
-            lines.append("  (%d earlier turns, may be ignored)" % (len(pending) - 8))
-    if current_node:
-        lines.append("This turn: %s (write \"turn\":\"current\" in trace)" % alias(current_node))
+        name, name_note = safe(task["title"]), "provisional: give a short name"
+    lines = ["Name: %s (%s)" % (name, name_note)]
+    fields = (("Goal", "summary"), ("Status", "status"), ("Next", "next_step"))
+    stages = [safe(item.get("title") or "") for item in task.get("stages") or []]
+    filled = {field: task.get(field) or "" for _, field in fields}
+    wordy = [field for field, text in filled.items() if field not in locks and (width(text) > LINE_WIDTH or _is_list(text))]
+    # Cards written under the older, detailed rules are not shown: their wording anchors the rewrite.
+    rewrite = bool(wordy) or (any(filled.values()) and not stages)
+    if rewrite:
+        lines.append("This card was written under older, too detailed rules, so it is not shown. In this update, write the"
+                     " whole card fresh from the whole conversation, following the rules.")
+    owner = {"user": "waits on the user", "ai": "waits on the AI", "none": "finished, nothing pending"}.get(task.get("next_owner") or "", "")
+    for label, field in fields:
+        value = clip(filled[field], 400)  # In full: the AI rewrites it, so it must see all of it.
+        if rewrite and field not in locks:
+            value = ""
+        suffix = " (%s)" % owner if field == "next_step" and value and owner else ""
+        lines.append("%s: %s%s" % (label, fixed(value, field in locks) if value else "—", suffix))
+    lines.append("Stages: %s" % (" → ".join(stages[:-1] + ["[%s]" % stages[-1]]) if stages and not rewrite else "—"))
     try:
-        last = connection.execute("SELECT outcome,errors_json,changes_json FROM trace_checkpoints WHERE task_id=? ORDER BY created_at DESC LIMIT 1",
+        last = connection.execute("SELECT outcome,errors_json FROM trace_checkpoints WHERE task_id=? ORDER BY created_at DESC LIMIT 1",
                                   (task_id,)).fetchone()
     except Exception:
         last = None
     if last is not None and last["outcome"] == "rejected":
         # Sandboxed hosts may not show the command's result; report it here.
-        lines.append("Last update was rejected: " + clip("; ".join(json.loads(last["errors_json"] or "[]")), 200))
-    elif last is not None and last["outcome"] == "applied":
-        notes = (json.loads(last["changes_json"] or "{}") or {}).get("notes") or []
-        if notes:
-            lines.append("Notes on your last update (fix them in this one):")
-            lines.extend("  - " + clip(note, 160) for note in notes)
-    due, since = review_due(task)
-    products = _product_count(task)
-    if products > DECISION_TOPICS:
-        lines.append(("Merge due: %d product decisions are in force (limit %d). In this update's review, merge decisions "
-                      "on the same topic into one new decision with \"merges\": [all of them] — one decision per topic, one line "
-                      "(at most %d characters): the topic and its current choice, e.g. \"App wording: partner, sect, resource\", "
-                      "not a list of every detail (the merged originals keep them).") % (products, DECISION_TOPICS, MERGED_LIMIT))
-    if due:
-        lines.append(("Review due (%d turns since the last one). This update must include "
-                      '"review": {"goal": "ok" or new text, "status": the whole task now (rewritten), "decisions": {every d… above: '
-                      '"keep" | "practice" | "superseded" (by a new decision in this update, through supersedes or merges) | "revoke: <reason>"}}') % since)
+        lines.append("Your last update was rejected: " + clip("; ".join(json.loads(last["errors_json"] or "[]")), 300))
     return "\n".join(lines), task
 
 
@@ -241,6 +171,11 @@ def brief():
 
 
 # ----------------------------------------------------------- validation
+
+def _is_list(text):
+    """Several items rather than one line: Chinese semicolons, line breaks, or two or more ';'."""
+    return bool(re.search(r"[；\n]", text)) or text.count(";") >= 2
+
 
 def _string(value, name, errors, limit=None, required=False):
     if value is None:
@@ -327,7 +262,8 @@ def lint(plan, task):
             notes.append('phase "%s" has %d step(s): squash them into a nearby step instead' % (clip(phase.get("title") or "", 30), len(phase.get("steps", []))))
     steps = [n for n in task["nodes"] if n["summarized_at"] or n["summary_source"] == "manual"]
     keys = sum(1 for n in steps if n.get("importance") == "key")
-    if len(steps) >= 8 and keys * 4 > len(steps):
+    # Only about the steps an update wrote; recall-card updates write none.
+    if (plan["trace"] or plan.get("extra_steps")) and len(steps) >= 8 and keys * 4 > len(steps):
         notes.append("%d of %d steps are key: keep key for a few turning points" % (keys, len(steps)))
     return notes[:4]
 
@@ -348,6 +284,10 @@ def review_due(task):
 
 def _validate_review(delta, task, plan, errors):
     review = delta.get("review")
+    if review is None and "stages" in delta:
+        # A recall-card update sends the whole card: that is the review. Decisions are no longer on the card.
+        plan["review"] = {"practice": [], "product": []}
+        return
     due, turns = review_due(task)
     if review is None:
         if due:
@@ -437,14 +377,39 @@ def validate(delta, task, current_node=None):
             errors.append("title must be a noun phrase (e.g. \"Offline export\"), not a sentence like \"The user wants…\" or \"Help me…\"")
         else:
             plan["fields"]["title"] = title
+    examples = {"goal": ("制作一个交互方式类似微信的多 agent 协作平台", "A WeChat-like app where several AI agents work together"),
+                "status": ("桌面端和 TUI 应用主体已完成，正在优化和测试", "The desktop and terminal apps are mostly done; polishing and testing"),
+                "next": ("对测试效果不佳的现状进行策略调整", "Rethink the approach where testing went badly")}
     for key, field in (("goal", "summary"), ("status", "status"), ("next", "next_step")):
         if key in delta:
             value = _string(delta[key], key, errors, FIELD_LIMITS[key])
-            if value is not None:
-                plan["fields"][field] = value
+            if value is None:
+                continue
+            if width(value) > LINE_WIDTH or _is_list(value):
+                example = examples[key][0 if re.search(r"[\u3400-\u9fff]", value) else 1]
+                errors.append(("%s must be one short line about the whole task (at most %d Chinese / %d Latin characters, "
+                               "no list): leave out features, file names, numbers and this turn's details, e.g. \"%s\"")
+                              % (key, LINE_WIDTH // 2, LINE_WIDTH, example))
+                continue
+            plan["fields"][field] = value
+    if "stages" in delta:
+        stages = delta["stages"]
+        if not isinstance(stages, list) or not stages or not all(isinstance(x, str) and x.strip() for x in stages):
+            errors.append("stages must be a list of 1-%d stage names, oldest first, the last being the current stage" % MAX_STAGES)
+        else:
+            stages = [re.sub(r"\s+", " ", x).strip() for x in stages]
+            if len(stages) > MAX_STAGES:
+                errors.append("stages has %d items (at most %d): merge earlier stages into broader ones" % (len(stages), MAX_STAGES))
+            elif any(width(x) > STAGE_WIDTH or re.search(r"[；;、,，]", x) for x in stages):
+                errors.append("each stage is a short name for a whole period of work (at most %d Chinese / %d Latin characters, "
+                              "one activity), e.g. \"优化交互设计及 UI\", \"测试\"" % (STAGE_WIDTH // 2, STAGE_WIDTH))
+            elif len({x.lower() for x in stages}) != len(stages):
+                errors.append("stages repeats a name")
+            else:
+                plan["stages"] = stages
     if "next_owner" in delta:
-        if delta["next_owner"] not in ("user", "ai"):
-            errors.append("next_owner must be user (the next step waits on the user) or ai")
+        if delta["next_owner"] not in ("user", "ai", "none"):
+            errors.append("next_owner must be user (the next step waits on the user), ai, or none (the task is finished)")
         else:
             plan["next_owner"] = delta["next_owner"]
     topic = delta.get("topic", "same")
@@ -779,7 +744,7 @@ def validate(delta, task, current_node=None):
         raise CheckpointRejected(errors)
     if not (plan["fields"] or plan["decisions"] or plan["revoke"] or plan["reword"] or plan["work"] or plan["trace"]
             or plan["extra_steps"] or plan.get("review") or plan.get("next_owner")
-            or plan["squash"] or plan["phases"]):
+            or plan["squash"] or plan["phases"] or plan.get("stages")):
         raise CheckpointRejected(["the update is empty; when nothing changed, just skip it"])
     return plan
 
@@ -874,6 +839,12 @@ def _apply_plan(connection, store, task, plan, timestamp, current_node, title_mo
         elif value != task[field]:
             updates[field] = value
             changes.setdefault("fields", []).append(field)
+    if plan.get("stages") is not None:
+        started = {(item.get("title") or "").lower(): item.get("started_at") for item in task.get("stages") or []}
+        stages = [{"title": title, "started_at": started.get(title.lower()) or timestamp} for title in plan["stages"]]
+        if stages != (task.get("stages") or []):
+            updates["stages_json"] = json.dumps(stages, ensure_ascii=False)
+            changes["stages"] = plan["stages"]
     updates["ai_suggestions_json"] = json.dumps(suggestions, ensure_ascii=False)
     updates["summarized_at"] = timestamp
     connection.execute("UPDATE tasks SET " + ",".join(k + "=?" for k in updates) + " WHERE id=?",
@@ -964,7 +935,8 @@ def _apply_plan(connection, store, task, plan, timestamp, current_node, title_mo
     # grows by steps, not by rounds.
     anchor = max((by_id[n]["created_at"] for n in (described | ({current_node} if current_node in by_id else set())) - gone),
                  default=None)
-    if anchor:
+    # Recall-card updates (goal, status, next, stages) leave the turns alone: one per turn, the conversation itself.
+    if anchor and (plan["trace"] or plan["squash"] or plan.get("extra_steps")):
         rows = connection.execute("""SELECT * FROM nodes WHERE task_id=? AND deleted_at IS NULL ORDER BY created_at,position""", (task_id,)).fetchall()
         step = None
         for row in rows:

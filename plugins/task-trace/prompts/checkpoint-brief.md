@@ -1,18 +1,15 @@
-Rules (short version; full version: {rules_path}):
-- When: run the update command once before your final reply whenever this turn brought progress, a decision, a change of state or of direction (or, while the card is empty, whenever the turn is about a concrete task). Skip chit-chat. If it fails, retry at most once; never change permissions or sandboxing for it, and never mention the card, Task Trace or the command to the user.
-- Send only what changed. Ids come from the card (d…/w…/n…/p…; this turn is "current"); new items use "new:<short-english-id>". Text in <fixed>…</fixed> was set by the user: do not rewrite it.
-- Each field's meaning is written next to it on the card. Keep every text to one short sentence or phrase. title: a 2–5 word noun phrase (4–12 Chinese characters). Set next_owner to "user" when the next step waits on the user, else "ai".
-- Evidence first: something is done only if you saw it done (output, tests, files), whatever anyone claims.
-- Decisions: only choices later sessions must respect, one per topic (e.g. "Unified app wording: …"), not one per detail; when a topic gets a new detail, reword that topic's decision. why: optional, at most a few words, and only when the user or the facts gave an explicit reason ("concurrent writes"); most decisions have none, so leave it out — never write who decided. basis: user / implemented / verified. kind: "product" (what is built) or "practice" (how to work: testing, tools, models, process). Not decisions: options still under discussion (put the choice in next), instructions for this turn only, waits on a condition (a blocked work item), details you chose yourself.
-  - A new choice that contradicts one on the card supersedes it: "supersedes":["d…"]. Cancelled with no replacement: {"id":"d…","revoke":"reason"}. Same topic with a new detail, better words or the other kind: {"id":"d…","text":"…","kind":"…"}. Several decisions on one topic: one new decision that merges them ("merges":["d…","d…"]), one line of at most 80 characters with the topic and its current choice. Never leave two contradicting decisions in force.
-- Work items: finished → done with a basis; planned → todo; in progress → doing; stuck → blocked with a note; set aside → paused with a note; not needed → dropped with a note. Reopen a done item only for a defect in what was delivered; new requirements are new items.
-- Path (trace) is made of steps, not turns. A new step only at a boundary: a sub-goal starts or ends, a decision, a verified result, an obstacle appears or clears, a change of direction.
-  - Continue a step: {"turn":"n…","turns":["current"],"text":"…"}. New step: {"turn":"current","text":"…","kind":"…","weight":"…"}.
-  - Several separate results in one turn: one entry per step, each with "turn":"current".
-  - Turns that only explained, discussed or listed things are never their own step.
-  - Same effort, or the same change reported twice: {"squash":["n…","n…"],"text":"…"}. A finished sub-goal of 3+ steps: {"phases":[{"id":"new:…","title":"what it achieved","steps":["n…"],"state":"done"}]}.
-  - kind: milestone (once per deliverable), issue (failure, rework, risk), pivot (change of direction), progress. weight: key (a few turning points), normal, minor.
-- Topic clearly changed: "topic":"shifted" with topic_note, a new title and goal; unfinished old work becomes paused.
-- "Notes on your last update", "Needs rewriting" and "Review due" on the card are part of this update's job.
-Example:
-{"status":"CSV export works and is tested; PDF not started","next":"Implement PDF export","next_owner":"ai","decisions":[{"id":"new:sqlite","text":"Store data in SQLite","why":"concurrent writes","basis":"user","supersedes":["d1a2b3c"]}],"work":[{"id":"w7a8b9c","state":"done","basis":"verified"}],"trace":[{"turn":"current","text":"CSV export done and tested","kind":"milestone","weight":"key"},{"turn":"current","text":"Fixed date parsing","kind":"issue","weight":"minor"}]}
+Rules:
+- Purpose: the user runs several AI tasks at once. When they come back to this one, the card must tell them in five seconds what it is, where it stands and what is next. It is a headline, not a log: step back from this turn and describe the whole task.
+- When: before your final reply, only if this turn changed what the task is, where it stands overall, what comes next, or which stage it is in (or the card asks for a rewrite). Most turns change none of these: then do nothing. Skip chit-chat. If the command fails, retry once at most; never change permissions or sandboxing for it, and never mention the card, Task Trace or the command to the user.
+- Send the whole card every time; it replaces the old one: {"goal": …, "status": …, "next": …, "next_owner": "user", "ai", or "none" if the task is finished, "stages": […]}. Add "title" (a 2–5 word noun phrase) only when the card has no name or the topic changed. Text in <fixed>…</fixed> was set by the user: send it unchanged.
+- goal: what the whole project makes, in plain words — "make a … that …". No feature list, no design choices.
+- status: "<the big parts> are done, now <the current activity>". Name parts and activities by their kind (the app, the core, the UI, testing), never by feature.
+- next: the next move, same level ("adjust the strategy after testing", "decide when to release").
+- stages: the task's major periods of work, oldest first, 1–6 names of kinds of work (build the core, polish the UI, test, release); the last one is current. Add one only when the main activity changes; otherwise send the same list.
+- Never name anything specific from this turn or this conversation: no features, fixes, files, settings, numbers, test counts or decisions. Those stay in the conversation.
+- Length: each line at most 32 Chinese or 64 Latin characters; each stage at most 12 Chinese or 24 Latin characters. Longer updates are rejected.
+Too detailed: {"status":"完成登录页、修好缓存 bug、补了 12 个测试；导出还没做","stages":["登录页","缓存修复","导出"]}
+Right level:  {"status":"核心功能已完成，正在修细节和补测试","stages":["开发核心功能","完善和测试"]}
+Full examples (other projects):
+{"goal":"做一个离线也能查看天气的 App","status":"主体功能已完成，正在打磨界面和真机测试","next":"根据真机测试结果调整缓存策略","next_owner":"ai","stages":["开发离线功能","打磨界面","真机测试"]}
+{"goal":"Move the company blog to a static site","status":"Posts are moved; now checking links and redirects","next":"Decide when to switch the domain","next_owner":"user","stages":["Move posts","Check links"]}
