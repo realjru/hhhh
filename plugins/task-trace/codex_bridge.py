@@ -240,11 +240,10 @@ def inspect_hooks(cwd=None):
                     command = shlex.split(hook.get("command") or "")
                 except ValueError:
                     command = []
-                # Ours wherever it lives (source checkout or the runtime copy):
-                # <python> …/task-trace/collector.py, without touching the file system.
-                script = command[1] if len(command) >= 2 else ""
-                is_user = (hook.get("source") == "user" and os.path.basename(script) == "collector.py"
-                           and os.path.basename(os.path.dirname(script)) == "task-trace")
+                # Ours wherever it lives (source checkout or the runtime copy), on its own or inside
+                # the fail-open guard, without touching the file system.
+                from harness_config import is_collector
+                is_user = hook.get("source") == "user" and any(is_collector(part) for part in command)
                 if is_plugin or is_user:
                     definitions.append(dict(hook))
         active = [hook for hook in definitions if hook.get("enabled") is not False]

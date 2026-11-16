@@ -148,7 +148,7 @@ open "$HOME/Applications/Task Trace.app"
 3. Codex 还要在 Codex 里运行一次 `/hooks` 信任；Trae 要在它的设置里打开 Hooks。
 4. 在这些工具里**新开一个会话**，它就会出现在列表里。
 
-之后用菜单栏图标或 <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>T</kbd> 显示或隐藏窗口。
+之后用菜单栏图标或 <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>T</kbd> 显示或隐藏窗口。窗口顶部的图钉让它保持在最前；旁边的贴边按钮打开后，把窗口拖到屏幕左、右或上边缘，它会吸附并缩进边缘，鼠标碰到那条边时滑出来。
 
 ## 常见问题
 

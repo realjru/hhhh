@@ -148,7 +148,7 @@ It installs to `~/Applications/Task Trace.app` and backs up the previous version
 3. In Codex, also run `/hooks` once and trust Task Trace; in Trae, turn on Hooks in its settings.
 4. **Start a new session** in those tools and it shows up in the list.
 
-Show or hide the window from the menu bar icon or with <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>T</kbd>.
+Show or hide the window from the menu bar icon or with <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>T</kbd>. The pin at the top keeps the window in front. With the edge button next to it turned on, drag the window to the left, right or top screen edge: it docks there and slides away, and comes back when the pointer touches that edge.
 
 ## FAQ
 

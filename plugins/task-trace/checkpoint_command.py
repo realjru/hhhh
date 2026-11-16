@@ -29,8 +29,12 @@ def interpreters():
     return names | {str(Path(name).resolve()) for name in names if Path(name).exists()}
 
 
-def parse(command):
-    """Return the JSON object if ``command`` is exactly a checkpoint, else None."""
+def parse(command, data_dir=None):
+    """Return the JSON object if ``command`` is exactly a checkpoint, else None.
+
+    The script must be this copy's own, or (given the service's data folder) the runtime copy
+    in it: hooks and session AIs run the runtime copy while the service may run from the app.
+    """
     if not isinstance(command, str) or "trace_checkpoint.py" not in command:
         return None
     text = command.rstrip("\n")
@@ -48,7 +52,11 @@ def parse(command):
         words = shlex.split(head)
     except ValueError:
         return None
-    if len(words) < 2 or words[0] not in interpreters() or words[1] != SCRIPT:
+    scripts = {SCRIPT}
+    if data_dir is not None:
+        from runtime import runtime_dir
+        scripts.add(str(runtime_dir(data_dir) / "trace_checkpoint.py"))
+    if len(words) < 2 or words[0] not in interpreters() or words[1] not in scripts:
         return None
     options = words[2:]
     if len(options) % 2:

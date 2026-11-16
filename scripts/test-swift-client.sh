@@ -5,13 +5,17 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 TASK_TRACE_SWIFT_TEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/tasktrace-swift-client.XXXXXX")
 trap 'rm -rf "$TASK_TRACE_SWIFT_TEST_DIR"' EXIT HUP INT TERM
-python3 - "$ROOT" "$TASK_TRACE_SWIFT_TEST_DIR/Harness.swift" <<'PY'
+# One suite: <test class> <harness output> <swift sources…>. Each suite only compiles what it tests.
+suite() {
+NAME=$1 OUTPUT=$2
+shift 2
+python3 - "$ROOT" "$OUTPUT" "$NAME" <<'PY'
 from pathlib import Path
 import re
 import sys
 
-root, output = Path(sys.argv[1]), Path(sys.argv[2])
-source = (root / 'desktop/Tests/TaskTraceDesktopTests/CompanionClientTests.swift').read_text()
+root, output, suite = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+source = (root / 'desktop/Tests/TaskTraceDesktopTests' / (suite + '.swift')).read_text()
 source = source.replace('import XCTest\n', '').replace('@testable import TaskTraceDesktop\n', '')
 shim = r'''
 import Foundation
@@ -43,19 +47,22 @@ func XCTUnwrap<T>(_ value: T?, _ message: String = "", file: StaticString = #fil
 '''
 tests = re.findall(r'^    func (test\w+)\(\)\s*(async\s*)?(throws\s*)?\{', source, re.M)
 if not tests:
-    raise SystemExit('No client test methods found.')
+    raise SystemExit('No test methods found in ' + suite)
 runner = ['@main struct ClientTestRunner {', '@MainActor static func main() async throws {']
 for name, asynchronous, throwing in tests:
     modifiers = ('try ' if throwing else '') + ('await ' if asynchronous else '')
-    runner += ['do {', 'let test = CompanionClientTests()', 'test.setUp()',
+    runner += ['do {', f'let test = {suite}()', 'test.setUp()',
                'defer { test.tearDown() }', f'{modifiers}test.{name}()', f'print("PASS {name}")', '}']
-runner += [f'print("Passed {len(tests)} client tests.")', '}', '}']
+runner += [f'print("Passed {len(tests)} {suite} tests.")', '}', '}']
 output.write_text(shim + '\n' + source + '\n' + '\n'.join(runner))
 PY
-TASK_TRACE_SWIFT_SDK=${TASK_TRACE_SWIFT_SDK:-/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk}
 xcrun swiftc -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macos14.0" \
-  -sdk "$TASK_TRACE_SWIFT_SDK" \
-  "$ROOT/desktop/Sources/TaskTraceDesktop/CompanionModel.swift" \
-  "$ROOT/desktop/Sources/TaskTraceDesktop/Localization.swift" \
-  "$TASK_TRACE_SWIFT_TEST_DIR/Harness.swift" -o "$TASK_TRACE_SWIFT_TEST_DIR/client-tests"
-"$TASK_TRACE_SWIFT_TEST_DIR/client-tests"
+  -sdk "$TASK_TRACE_SWIFT_SDK" "$@" "$OUTPUT" -o "$OUTPUT.bin"
+"$OUTPUT.bin"
+}
+TASK_TRACE_SWIFT_SDK=${TASK_TRACE_SWIFT_SDK:-/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk}
+SOURCES="$ROOT/desktop/Sources/TaskTraceDesktop"
+suite CompanionClientTests "$TASK_TRACE_SWIFT_TEST_DIR/Client.swift" "$SOURCES/CompanionModel.swift" "$SOURCES/Localization.swift"
+# EdgeDock drives the app's window class; its geometry needs only a stand-in.
+printf 'import AppKit\nfinal class TracePanel: NSPanel { var keepsFrame = false }\n' > "$TASK_TRACE_SWIFT_TEST_DIR/Panel.swift"
+suite EdgeDockTests "$TASK_TRACE_SWIFT_TEST_DIR/Dock.swift" "$SOURCES/EdgeDock.swift" "$TASK_TRACE_SWIFT_TEST_DIR/Panel.swift"

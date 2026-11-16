@@ -155,6 +155,7 @@ private struct DesktopContainer: View {
     @ObservedObject var model: CompanionModel
     @ObservedObject var backend: BackendSupervisor
     let onWindowPinChange: (Bool) -> Void
+    let onEdgeDockChange: (Bool) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -168,14 +169,20 @@ private struct DesktopContainer: View {
                 .background(Color.orange.opacity(0.1))
                 Divider()
             }
-            TaskTraceRootView(model: model, onWindowPinChange: onWindowPinChange)
+            TaskTraceRootView(model: model, onWindowPinChange: onWindowPinChange, onEdgeDockChange: onEdgeDockChange)
         }
     }
 }
 
-private final class TracePanel: NSPanel {
+final class TracePanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+    /// Docked at a screen edge, the window may sit mostly off screen; AppKit would pull it back.
+    var keepsFrame = false
+
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        keepsFrame ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+    }
 }
 
 @MainActor
@@ -185,6 +192,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var panel: TracePanel!
     private var statusItem: NSStatusItem!
     private var floatingItem: NSMenuItem!
+    private var edgeDockItem: NSMenuItem!
+    private var dock: EdgeDock!
     private var connectionItem: NSMenuItem!
     private var aiItem: NSMenuItem!
     private var scopeItems: [String: NSMenuItem] = [:]
@@ -196,6 +205,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var floating: Bool {
         get { UserDefaults.standard.bool(forKey: "tasktrace.floating") }
         set { UserDefaults.standard.set(newValue, forKey: "tasktrace.floating") }
+    }
+    private var edgeDocking: Bool {
+        get { UserDefaults.standard.bool(forKey: "tasktrace.edgeDock") }
+        set { UserDefaults.standard.set(newValue, forKey: "tasktrace.edgeDock") }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -215,6 +228,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                                                            name: .init("local.tasktrace.desktop.show"), object: nil)
         model.start()
         showWindow()
+        dock.settle()  // Launched docked: the saved frame may be the hidden one.
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil,
+                                               queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.dock.settle() }
+        }
         Task { await backend.ensureRunning(); await model.refresh() }
     }
 
@@ -239,7 +257,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         panel.contentView = NSHostingView(rootView: DesktopContainer(model: model, backend: backend,
                                                                      onWindowPinChange: { [weak self] pinned in
                                                                          self?.setFloating(pinned)
+                                                                     },
+                                                                     onEdgeDockChange: { [weak self] on in
+                                                                         self?.setEdgeDocking(on)
                                                                      }))
+        dock = EdgeDock(panel: panel, enabled: edgeDocking) { [weak self] in self?.applyLevel() }
     }
 
     private func makeMainMenu() {
@@ -300,6 +322,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         floatingItem = NSMenuItem(title: L("悬浮置顶", "Keep on Top"), action: #selector(toggleFloating), keyEquivalent: "")
         floatingItem.target = self
         menu.addItem(floatingItem)
+        edgeDockItem = NSMenuItem(title: L("贴边自动隐藏", "Hide at Screen Edge"), action: #selector(toggleEdgeDocking), keyEquivalent: "")
+        edgeDockItem.target = self
+        menu.addItem(edgeDockItem)
         menu.addItem(.separator())
         for (title, action) in [(L("设置…", "Settings…"), #selector(openSettings)),
                                 (L("重新检测 AI 工具", "Detect AI Tools Again"), #selector(redetectTools)),
@@ -370,6 +395,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         floatingItem.state = floating ? .on : .off
+        edgeDockItem.state = edgeDocking ? .on : .off
         connectionItem.isHidden = model.isConnected
         aiItem.state = model.ai?.enabled == true ? .on : .off
         aiItem.isEnabled = model.ai != nil
@@ -382,6 +408,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     @objc func showWindow() {
         guard panel != nil else { return }
         if panel.isMiniaturized { panel.deminiaturize(nil) }
+        dock?.reveal()
         panel.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -397,9 +424,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     private func setFloating(_ pinned: Bool) {
         floating = pinned
-        panel.level = floating ? .floating : .normal
-        panel.isFloatingPanel = floating
+        applyLevel()
         floatingItem?.state = floating ? .on : .off
+    }
+
+    @objc private func toggleEdgeDocking() {
+        setEdgeDocking(!edgeDocking)
+    }
+
+    private func setEdgeDocking(_ on: Bool) {
+        edgeDocking = on
+        dock.enabled = on
+        edgeDockItem?.state = on ? .on : .off
+    }
+
+    /// Kept on top when pinned, and while docked: a window sliding out from an edge must not
+    /// come out behind other windows.
+    private func applyLevel() {
+        let onTop = floating || dock?.edge != nil
+        panel.level = onTop ? .floating : .normal
+        panel.isFloatingPanel = onTop
     }
 
     @objc private func reconnect() {
@@ -432,6 +476,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool { sender.orderOut(nil); return false }
+    func windowWillMove(_ notification: Notification) { dock?.dragBegan() }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { showWindow(); return true }
 

@@ -5,7 +5,9 @@ import SwiftUI
 struct TaskTraceRootView: View {
     @ObservedObject var model: CompanionModel
     var onWindowPinChange: ((Bool) -> Void)? = nil
+    var onEdgeDockChange: ((Bool) -> Void)? = nil
     @AppStorage("tasktrace.floating") private var windowPinned = false
+    @AppStorage("tasktrace.edgeDock") private var edgeDock = false
     @AppStorage("tasktrace.showHidden") private var showHidden = false
     @AppStorage("tasktrace.onboarded") private var onboarded = false
     @State private var onboardingCandidates: [HarnessCapability] = []
@@ -198,6 +200,22 @@ struct TaskTraceRootView: View {
             .help(windowPinned ? L("取消窗口置顶", "Stop keeping the window on top") : L("让窗口保持在最前", "Keep the window on top"))
             .accessibilityLabel(windowPinned ? L("取消窗口置顶", "Stop keeping the window on top") : L("让窗口保持在最前", "Keep the window on top"))
             .accessibilityAddTraits(windowPinned ? .isSelected : [])
+            Button {
+                edgeDock.toggle()
+                onEdgeDockChange?(edgeDock)
+            } label: {
+                Image(systemName: "rectangle.righthalf.inset.filled.arrow.right")
+                    .foregroundStyle(edgeDock ? Color.accentColor : Color.secondary)
+                    .frame(width: 22, height: 22)
+                    .background(edgeDock ? Color.accentColor.opacity(0.1) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 5))
+            }
+            .buttonStyle(.plain)
+            .help(edgeDock ? L("关闭贴边自动隐藏", "Stop hiding at the screen edge")
+                           : L("贴边自动隐藏：把窗口拖到屏幕左、右或上边缘，它会吸附并缩进边缘；鼠标碰到那条边时滑出",
+                               "Hide at the screen edge: drag the window to the left, right or top edge and it docks there, sliding away until the pointer touches that edge"))
+            .accessibilityLabel(L("贴边自动隐藏", "Hide at screen edge"))
+            .accessibilityAddTraits(edgeDock ? .isSelected : [])
             // A popover, not a menu: a menu closes whenever its content changes,
             // and the list refreshes every few seconds.
             Button { filterOpen.toggle() } label: {

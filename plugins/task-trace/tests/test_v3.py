@@ -1488,6 +1488,23 @@ class HookPathFallbackTests(Harness):
         self.assertEqual(code, 0)
         self.assertEqual(self.task()["status"], "A 完成")
 
+    def test_a_service_running_from_the_app_applies_the_runtime_copy_command(self):
+        """Hooks and session AIs run the runtime copy, the service runs from the app. A sandboxed
+        session (Codex by default) cannot write the store, so only the hook path can save its card."""
+        from runtime import runtime_dir
+        import checkpoint_command
+        self.send("UserPromptSubmit", prompt="做 A", prompt_id="p1")
+        script = runtime_dir(self.directory) / "trace_checkpoint.py"
+        command = "%s '%s' --harness claude-code --session s-1 --data-dir '%s' <<'JSON'\n{\"status\": \"A 完成\"}\nJSON" % (
+            sys.executable, script, self.directory)
+        self.assertIsNone(checkpoint_command.parse(command), "not this copy's script, and no data folder given")
+        self.send("PreToolUse", prompt_id="p1", tool_name="Bash", tool_input={"command": command})
+        self.assertEqual(self.outcomes(), [("applied", [])])
+        self.assertEqual(self.task()["status"], "A 完成")
+        # Any other script of that name stays an ordinary command.
+        elsewhere = command.replace(str(script), str(self.directory / "trace_checkpoint.py"))
+        self.assertIsNone(checkpoint_command.parse(elsewhere, self.directory))
+
 
 class RetiredToolTests(ExtraHarnessTests):
     """Cline's CLI and Factory Droid are no longer supported (2026-11-15)."""

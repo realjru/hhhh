@@ -28,7 +28,7 @@ ORIGINS = ("interactive", "exec", "subagent", "automated", "internal", "scratch"
 CHECKPOINT_SCRIPT = "trace_checkpoint.py"
 
 
-def checkpoint_command(payload):
+def checkpoint_command(payload, data_dir=None):
     """Return {"delta"} / {"error"} only for the exact checkpoint command shape."""
     from checkpoint_command import parse
     tool = payload.get("tool_input")
@@ -36,7 +36,7 @@ def checkpoint_command(payload):
     if isinstance(command, list):
         # Codex may report argv, e.g. ["/bin/zsh", "-lc", "<command>"].
         command = command[-1] if len(command) >= 3 and command[1] in ("-lc", "-c") else None
-    return parse(command) if isinstance(command, str) else None
+    return parse(command, data_dir) if isinstance(command, str) else None
 
 
 SUPPORTED_EVENTS = frozenset(CANONICAL_EVENTS)
@@ -949,7 +949,7 @@ class EventStore:
         if name in ("UserPromptSubmit", "Stop", "StopFailure", "Interrupt", "AgentResponse"):
             self._refresh_auto(connection, thread["source_key"])
         if name == "PreToolUse" and not imported:
-            command = checkpoint_command(payload)
+            command = checkpoint_command(payload, self.data_dir)
             if command is not None:
                 self._apply_checkpoint(connection, task_id, thread, n, node_id, command)
         if name == "Stop":

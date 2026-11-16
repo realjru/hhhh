@@ -153,6 +153,18 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(report["hook_count"], 1)
         self.assertEqual(report["trust"], "untrusted")
 
+    def test_collector_inside_the_fail_open_guard_is_identified(self):
+        """Hooks written since 0.7 wrap the collector in /bin/sh -c '…' so a missing Python fails open."""
+        import harness_config
+        guarded = harness_config.collector_command("codex", collector=PLUGIN / "collector.py", python="/usr/bin/python3")
+        self.assertIn(harness_config.FAIL_OPEN, guarded)
+        self.fake(lambda _message: {"data": [{"hooks": [
+            {"source": "user", "command": guarded, "trustStatus": "untrusted", "enabled": True},
+        ]}]})
+        report = bridge.inspect_hooks()
+        self.assertEqual(report["hook_count"], 1)
+        self.assertEqual(report["trust"], "untrusted")
+
     def test_packaged_bridge_matches_explicit_source_collector_path_with_spaces(self):
         source_collector = "/Users/Test User/Work Project/plugins/task-trace/collector.py"
         packaged_directory = "/Applications/Task Trace.app/Contents/Resources/companion"
