@@ -362,6 +362,21 @@ struct TaskTraceRootView: View {
         let expanded = model.isOpen(task.id)
         let hovered = hoveredTaskID == task.id
         let provisional = task.titleDisplaySource == "provisional"
+        // A pinned or open card keeps its pin in view; otherwise the pin appears on hover with the other buttons,
+        // and the time sits flush right.
+        let pinShown = task.pinned || expanded
+        let pinButton = Button {
+                    setTaskPin(task, pinned: !task.pinned)
+                } label: {
+                    Image(systemName: task.pinned ? "pin.fill" : "pin")
+                        .font(.system(size: 11))
+                        .foregroundStyle(task.pinned ? Color.accentColor : Color.secondary)
+                        .frame(width: 18, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .hoverLabel(task.pinned ? L("取消固定", "Unpin") : L("固定（置顶并自动更新）", "Pin (on top, kept updated)"))
+                .disabled(busy || !model.isConnected)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 8) {
                 HStack(alignment: .center, spacing: 0) {
@@ -403,7 +418,7 @@ struct TaskTraceRootView: View {
                 .help(rowHelp(task) + L("\n双击改名", "\nDouble-click to rename"))
                 .accessibilityLabel(L("\(task.title)，\(runtimeLabel(task.runtimeState))，\(task.unreadCount) 条新进展，\(expanded ? "收起" : "展开")详情",
                                       "\(task.title), \(runtimeLabel(task.runtimeState)), \(task.unreadCount) new updates, \(expanded ? "collapse" : "expand") details"))
-                // One slot left of the pin: the new-turn count and the time; on hover the lock and hide buttons take their place.
+                // One slot at the right: the new-turn count and the time; on hover the buttons take their place.
                 ZStack(alignment: .trailing) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         if task.unreadCount > 0 && !expanded {
@@ -446,24 +461,13 @@ struct TaskTraceRootView: View {
                         }
                         .buttonStyle(.plain)
                         .hoverLabel(task.hidden ? L("在列表中显示", "Show in list") : L("从列表隐藏", "Hide from list"))
+                        if !pinShown { pinButton }
                     }
                     .opacity(hovered ? 1 : 0)
                     .allowsHitTesting(hovered)
                     .disabled(busy || !model.isConnected)
                 }
-                Button {
-                    setTaskPin(task, pinned: !task.pinned)
-                } label: {
-                    Image(systemName: task.pinned ? "pin.fill" : "pin")
-                        .font(.system(size: 11))
-                        .foregroundStyle(task.pinned ? Color.accentColor : Color.secondary)
-                        .frame(width: 18, height: 22)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .opacity(task.pinned || hovered || expanded ? 1 : 0.011)
-                .hoverLabel(task.pinned ? L("取消固定", "Unpin") : L("固定（置顶并自动更新）", "Pin (on top, kept updated)"))
-                .disabled(busy || !model.isConnected)
+                if pinShown { pinButton }
             }
             .padding(.leading, 12)
             .padding(.trailing, 12)
