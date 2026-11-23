@@ -992,7 +992,9 @@ struct TaskTraceRootView: View {
         return HStack(alignment: .top, spacing: 9) {
             Group {
                 if stage.isPivot {
+                    // The path runs downwards, so the fork opens downwards too.
                     Image(systemName: "arrow.triangle.branch").font(.system(size: 9, weight: .semibold)).foregroundStyle(Color.orange)
+                        .rotationEffect(.degrees(180))
                 } else if finished {
                     Image(systemName: "checkmark.circle.fill").font(.system(size: 9)).foregroundStyle(Color.green)
                 } else {
