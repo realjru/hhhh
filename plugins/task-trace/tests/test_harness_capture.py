@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from collector import collect
 from events import EventStore
 from harnesses import canonical_harness
+from settings import update_settings
 from store import Store
 
 
@@ -20,6 +21,7 @@ class HarnessCaptureTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.directory = Path(temporary.name)
         self.events = EventStore(self.directory)
+        update_settings({"capture": {"history": "all"}}, self.directory)  # These tests follow the replies too.
 
     def payload(self, name, **fields):
         return {"hook_event_name": name, "session_id": "same-session", "cwd": str(self.directory), **fields}

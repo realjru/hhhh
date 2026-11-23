@@ -17,7 +17,7 @@ The user runs several AI tasks at once. Switching back to one, they need to know
 
 - Every update sends the whole card; it replaces the old one. `title` (a 2–5 word noun phrase) only when the card has no name or the topic changed.
 - Name parts and activities by their kind (the app, the core, the UI, testing, release), never by feature. Nothing specific from this turn or conversation: no features, fixes, files, settings, numbers, test counts or decisions.
-- A stage is added only when the main activity changes; otherwise the same list is sent. Older stages are merged rather than the list growing.
+- A stage is added only when the main activity changes; otherwise the same list is sent. Older stages are merged rather than the list growing past 12. A change of direction goes between two stages as `{"pivot": "what it changed to"}`; rework belongs to its stage. A stage the user reworded is shown in `<fixed>` and sent back unchanged.
 - Text in `<fixed>…</fixed>` was written by the user and is sent back unchanged.
 
 ## When to update
@@ -26,7 +26,7 @@ Before the final reply, only if the turn changed what the task is, where it stan
 
 ## Enforced by code
 
-An update is rejected, with the reason, when a line is longer than 32 Chinese or 64 Latin characters, is a list (Chinese semicolons, line breaks, or two or more `;`), when there are more than 6 stages, a stage is longer than 12 Chinese or 24 Latin characters or lists several things, or a stage repeats. The AI fixes it and sends it once more.
+An update is rejected, with the reason, when a line is longer than 32 Chinese or 64 Latin characters, is a list (Chinese semicolons, line breaks, or two or more `;`), when there are more than 12 stages (pivots not counted), a stage the user fixed is missing, a stage is longer than 12 Chinese or 24 Latin characters or lists several things, or a stage repeats. The AI fixes it and sends it once more.
 
 ## Why it is written this way
 

@@ -21,7 +21,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_defaults_enable_all_projects_and_are_returned_as_independent_copies(self):
         first = read_settings(self.directory)
-        self.assertEqual(first, {"capture": {"enabled": True, "scope": "all", "roots": []},
+        self.assertEqual(first, {"capture": {"enabled": True, "scope": "all", "roots": [], "history": "prompts"},
                                 "ai": {"enabled": True, "title_mode": "ai", "summary_mode": "harness", "background_runner": "auto", "scope": "all", "language": ""}})
         first["capture"]["roots"].append("/must-not-leak")
         first["ai"]["enabled"] = False
@@ -80,7 +80,7 @@ class SettingsTests(unittest.TestCase):
         with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
             list(pool.map(write, updates))
         self.assertEqual(read_settings(self.directory), {
-            "capture": {"enabled": False, "scope": "projects", "roots": [str((self.directory / "project").resolve())]},
+            "capture": {"enabled": False, "scope": "projects", "roots": [str((self.directory / "project").resolve())], "history": "prompts"},
             "ai": {"enabled": False, "title_mode": "session", "summary_mode": "background", "background_runner": "auto", "scope": "all", "language": ""},
         })
 

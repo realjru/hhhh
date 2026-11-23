@@ -148,11 +148,16 @@ struct TraceDecision: Codable, Identifiable, Equatable, Sendable {
 }
 
 /// One of the task's major periods of work, as the session AI names it; the last one is current.
+/// A change of direction ("pivot") sits between two stages and covers no turns.
 struct TraceStage: Codable, Identifiable, Equatable, Sendable {
     let title: String
     let startedAt: String?
+    let kind: String?
+    let fixed: Bool?
     var id: String { title }
-    enum CodingKeys: String, CodingKey { case title, startedAt = "started_at" }
+    var isPivot: Bool { kind == "pivot" }
+    var isFixed: Bool { fixed == true }
+    enum CodingKeys: String, CodingKey { case title, kind, fixed, startedAt = "started_at" }
 }
 
 /// A finished sub-goal: its steps collapse into one line in the path.
@@ -436,6 +441,8 @@ struct CaptureSettings: Codable, Equatable, Sendable {
     var enabled: Bool
     var scope: String
     var roots: [String]
+    /// What is kept of each turn's text: prompts, all or none. Nil leaves the stored choice as it is.
+    var history: String? = nil
 }
 
 struct AISettings: Codable, Equatable, Sendable {
@@ -481,6 +488,7 @@ struct CaptureState: Decodable, Equatable, Sendable {
     let enabled: Bool
     let scope: String
     let roots: [String]
+    let history: String?
     let configured: Bool
     let trust: String
     let receivedCount: Int
@@ -493,7 +501,7 @@ struct CaptureState: Decodable, Equatable, Sendable {
     var settings: CaptureSettings { CaptureSettings(enabled: enabled, scope: scope, roots: roots) }
 
     enum CodingKeys: String, CodingKey {
-        case enabled, scope, roots, configured, trust, error
+        case enabled, scope, roots, history, configured, trust, error
         case receivedCount = "received_count", pendingCount = "pending_count", hookCount = "hook_count"
         case spoolCount = "spool_count", lastEventAt = "last_event_at"
     }
@@ -503,6 +511,7 @@ struct CaptureState: Decodable, Equatable, Sendable {
         enabled = try values.decode(Bool.self, forKey: .enabled)
         scope = try values.decode(String.self, forKey: .scope)
         roots = try values.decode([String].self, forKey: .roots)
+        history = try values.decodeIfPresent(String.self, forKey: .history)
         configured = try values.decodeIfPresent(Bool.self, forKey: .configured) ?? false
         trust = try values.decodeIfPresent(String.self, forKey: .trust) ?? "unknown"
         receivedCount = try values.decodeIfPresent(Int.self, forKey: .receivedCount) ?? 0
@@ -578,7 +587,7 @@ enum CompanionClientError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .invalidBaseURL: return L("Task Trace 只能连接本机服务地址。", "Task Trace can only connect to a local service address.")
+        case .invalidBaseURL: return L("hhhh 只能连接本机服务地址。", "hhhh can only connect to a local service address.")
         case .invalidResponse: return L("本机服务没有返回有效的 HTTP 响应。", "The local service did not return a valid HTTP response.")
         case .invalidPayload: return L("无法读取本机服务返回的数据，请检查组件版本。", "Could not read the local service's response; check the app version.")
         case .invalidRequest(let message), .tool(let message): return message
@@ -747,6 +756,13 @@ struct CompanionClient: Sendable {
         try await taskCall("task_set_fixed", arguments: ["task_id": .string(taskID), "target": .string(target), "fixed": .bool(fixed)])
     }
 
+    func editStage(taskID: String, title: String, newTitle: String? = nil, delete: Bool = false, fixed: Bool? = nil) async throws -> TraceTask {
+        var arguments: [String: RequestValue] = ["task_id": .string(taskID), "title": .string(title), "delete": .bool(delete)]
+        if let newTitle { arguments["new_title"] = .string(newTitle) }
+        if let fixed { arguments["fixed"] = .bool(fixed) }
+        return try await taskCall("task_edit_stage", arguments: arguments)
+    }
+
     func editWork(taskID: String, workID: String, text: String) async throws -> TraceTask {
         try await taskCall("task_edit_work", arguments: ["task_id": .string(taskID), "work_id": .string(workID), "text": .string(text)])
     }
@@ -780,8 +796,10 @@ struct CompanionClient: Sendable {
     }
 
     func updateSettings(capture: CaptureSettings, ai: AISettings) async throws -> CompanionSettings {
+        var captureBody: [String: RequestValue] = ["enabled": .bool(capture.enabled), "scope": .string(capture.scope), "roots": .strings(capture.roots)]
+        if let history = capture.history { captureBody["history"] = .string(history) }
         let body: [String: RequestValue] = [
-            "capture": .object(["enabled": .bool(capture.enabled), "scope": .string(capture.scope), "roots": .strings(capture.roots)]),
+            "capture": .object(captureBody),
             "ai": .object(["enabled": .bool(ai.enabled), "title_mode": .string(ai.titleMode), "summary_mode": .string(ai.summaryMode),
                            "background_runner": .string(ai.backgroundRunner), "scope": .string(ai.scope),
                            "language": .string(ai.language)]),
@@ -1075,6 +1093,10 @@ final class CompanionModel: ObservableObject {
 
     func setFixed(taskID: String, target: String, fixed: Bool) async throws {
         apply(try await mutate { try await client.setFixed(taskID: taskID, target: target, fixed: fixed) }); await refresh()
+    }
+
+    func editStage(taskID: String, title: String, newTitle: String? = nil, delete: Bool = false, fixed: Bool? = nil) async throws {
+        apply(try await mutate { try await client.editStage(taskID: taskID, title: title, newTitle: newTitle, delete: delete, fixed: fixed) }); await refresh()
     }
 
     func editWork(taskID: String, workID: String, text: String) async throws {

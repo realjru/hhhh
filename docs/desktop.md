@@ -72,14 +72,18 @@ sh scripts/test-swift-client.sh     # Swift 客户端测试（本机没有 XCTes
 `scripts/make-demo-data.py` 通过真实的事件和更新流程生成一份虚构任务，用来截 README 里的图，不会出现真实项目。
 
 ```sh
-python3 scripts/make-demo-data.py /tmp/tt-demo/zh --lang zh
-mkdir -p /tmp/tt-demo/home
-HOME=/tmp/tt-demo/home TASK_TRACE_DATA_DIR=/tmp/tt-demo/zh \
-  "$HOME/Applications/Task Trace.app/Contents/MacOS/TaskTraceDesktop" -tasktrace.onboarded YES
+python3 scripts/make-demo-data.py /tmp/hhhh-demo/zh --lang zh
+mkdir -p /tmp/hhhh-demo/home
+HOME=/tmp/hhhh-demo/home TASK_TRACE_DATA_DIR=/tmp/hhhh-demo/zh \
+  ".runtime/desktop/hhhh.app/Contents/MacOS/TaskTraceDesktop" -tasktrace.onboarded YES -tasktrace.language zh \
+  -tasktrace.openTaskIDs '(<任务 id>)' -tasktrace.demoStages '("开发离线功能")' \
+  -"NSWindow Frame TaskTraceTodoWindow" "200 150 420 690 0 0 1728 1117"
 ```
 
 - 用一个空的 `HOME`，后台服务就不会导入本机真实的会话记录。
-- 端口固定为 62679，所以要先退出正在用的 Task Trace。
+- 端口固定为 62679，所以要先退出正在用的 hhhh。
+- `-tasktrace.openTaskIDs` 让指定的卡片启动时就展开（任务 id 在数据库的 `capture_threads` 表里）；`-tasktrace.demoStages` 让路径上这些名字的阶段保持展开，只用于截图。
+- 窗口截图：`screencapture -x -o -l <窗口号> out.png`。README 用的四张图是 `docs/images/hhhh-zh.png`、`hhhh-en.png`（高 690）和 `hhhh-path-zh.png`、`hhhh-path-en.png`（高 800，展开一个阶段）。
 - 演示实例会写入应用的偏好设置（窗口大小、语言等）。截图前用 `defaults export local.tasktrace.desktop` 备份，截完再 `defaults import` 恢复。
 
 ## 排障

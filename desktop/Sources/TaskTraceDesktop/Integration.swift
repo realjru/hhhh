@@ -102,14 +102,14 @@ struct CustomToolSheet: View {
         .onAppear { idFocused = true }
     }
 
-    /// Instructions for the tool's own AI to connect itself. Written in English, like Task Trace's other prompts.
+    /// Instructions for the tool's own AI to connect itself. Written in English, like hhhh's other prompts.
     private func setupPrompt(_ info: IntegrationInfo) -> String {
         let run = command(info)
         return """
-        Please connect yourself (this AI tool) to Task Trace, a task log running on this Mac. Use the tool id "\(toolID)".
+        Please connect yourself (this AI tool) to hhhh, a task log running on this Mac. Use the tool id "\(toolID)".
 
         1. Find how this tool runs shell commands on lifecycle events (hooks, callbacks, plugins), at the user level, and read its documentation or source if needed.
-        2. Register this command for each event below, passing the event's JSON on stdin and replacing EVENT with the Task Trace name in brackets:
+        2. Register this command for each event below, passing the event's JSON on stdin and replacing EVENT with the hhhh name in brackets:
            \(run) --event EVENT
            - a session starts [SessionStart]
            - the user sends a message [UserPromptSubmit]
@@ -117,7 +117,7 @@ struct CustomToolSheet: View {
            - the reply for a turn is finished [Stop]
            - the turn failed with an error, if available [StopFailure]
            - the session ends, if available [SessionEnd]
-        3. Task Trace reads these fields when present (other spellings like sessionId or workdir also work): session_id, cwd, prompt (on UserPromptSubmit), last_assistant_message (on Stop), tool_name and tool_input (on PreToolUse). If the hook payload lacks them, write a small wrapper script that adds them and then calls the command.
+        3. hhhh reads these fields when present (other spellings like sessionId or workdir also work): session_id, cwd, prompt (on UserPromptSubmit), last_assistant_message (on Stop), tool_name and tool_input (on PreToolUse). If the hook payload lacks them, write a small wrapper script that adds them and then calls the command.
         4. On UserPromptSubmit the command prints {"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"…"}}. If this tool can add hook output to your context, make sure that text reaches you (convert the format in a wrapper if needed). It is a task card with rules for keeping it up to date; follow them in later turns.
         5. If this tool has no hooks at all, append one JSON line per event to \(info.inbox)/\(toolID)/events.jsonl instead, with hook_event_name set to the names above.
         6. Back up every file before changing it, change nothing unrelated, and show me the diff. Then test it: echo '{"session_id":"tasktrace-test","cwd":"'"$PWD"'"}' | \(run) --event SessionStart  — it should print {}.
@@ -143,7 +143,7 @@ struct OnboardingSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(L("欢迎使用 Task Trace", "Welcome to Task Trace")).font(.headline)
+            Text(L("欢迎使用 hhhh", "Welcome to hhhh")).font(.headline)
             VStack(alignment: .leading, spacing: 6) {
                 Text(L("语言", "Language")).font(.callout.weight(.medium))
                 Picker("", selection: $language) {
@@ -159,8 +159,8 @@ struct OnboardingSheet: View {
             if !candidates.isEmpty {
             Divider()
             Text(L("为 AI 工具安装 hooks", "Install hooks for your AI tools")).font(.callout.weight(.medium))
-            Text(L("装上 hooks 后，这些工具的会话会实时出现在 Task Trace 里，任务卡由会话里的 AI 自动维护。每个工具会修改下面这个配置文件：先备份，只添加 Task Trace 的条目，其他设置不变。之后可以在设置里随时关闭。",
-                   "With hooks installed, these tools' sessions show up in Task Trace as they happen, and the session's AI keeps their task cards. Each tool's config file below is changed: backed up first, only Task Trace entries are added, nothing else changes. You can turn any of them off in Settings."))
+            Text(L("装上 hooks 后，这些工具的会话会实时出现在 hhhh 里，任务卡由会话里的 AI 自动维护。每个工具会修改下面这个配置文件：先备份，只添加 hhhh 的条目，其他设置不变。之后可以在设置里随时关闭。",
+                   "With hooks installed, these tools' sessions show up in hhhh as they happen, and the session's AI keeps their task cards. Each tool's config file below is changed: backed up first, only hhhh entries are added, nothing else changes. You can turn any of them off in Settings."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(candidates) { h in
@@ -171,7 +171,7 @@ struct OnboardingSheet: View {
                         }
                         Text(h.configPath ?? "").font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).padding(.leading, 20)
                         if h.id == "codex" {
-                            Text(L("Codex 还需要你在 Codex 里运行 /hooks 并信任 Task Trace。", "Codex also needs you to run /hooks in Codex and trust Task Trace."))
+                            Text(L("Codex 还需要你在 Codex 里运行 /hooks 并信任 hhhh。", "Codex also needs you to run /hooks in Codex and trust hhhh."))
                                 .font(.caption).foregroundStyle(.tertiary).padding(.leading, 20)
                         }
                         if let failure = failures[h.id] {

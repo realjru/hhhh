@@ -1,4 +1,4 @@
-// Reproduce the existing Task Trace SVG mark as a native macOS icon set.
+// Draw the hhhh mark (the same as assets/icon.svg) as a native macOS icon set.
 // Compile with swiftc, run with an output .iconset directory, then use iconutil.
 import AppKit
 
@@ -27,13 +27,15 @@ for (name, size) in sizes {
     NSColor(srgbRed: 166 / 255, green: 188 / 255, blue: 230 / 255, alpha: 1).setStroke()
     let trace = NSBezierPath()
     trace.lineWidth = 3
-    trace.move(to: NSPoint(x: 19, y: 16))
-    trace.line(to: NSPoint(x: 19, y: 48))
-    trace.move(to: NSPoint(x: 19, y: 32))
-    trace.line(to: NSPoint(x: 44, y: 32))
+    // An "h": one point on top, the line forking down to two points (y grows upward here).
+    trace.move(to: NSPoint(x: 22, y: 49))
+    trace.line(to: NSPoint(x: 22, y: 15))
+    trace.move(to: NSPoint(x: 22, y: 27))
+    trace.curve(to: NSPoint(x: 43, y: 27), controlPoint1: NSPoint(x: 22, y: 39), controlPoint2: NSPoint(x: 43, y: 39))
+    trace.line(to: NSPoint(x: 43, y: 15))
     trace.stroke()
     NSColor(srgbRed: 238 / 255, green: 238 / 255, blue: 238 / 255, alpha: 1).setFill()
-    for (x, y) in [(19, 16), (19, 32), (19, 48), (44, 32)] {
+    for (x, y) in [(22, 49), (22, 15), (43, 15)] {
         NSBezierPath(ovalIn: NSRect(x: x - 5, y: y - 5, width: 10, height: 10)).fill()
     }
     NSGraphicsContext.restoreGraphicsState()

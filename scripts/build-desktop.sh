@@ -14,7 +14,7 @@ import tempfile
 import uuid
 
 root = Path(sys.argv[1]).resolve()
-parser = argparse.ArgumentParser(description="构建 Task Trace 原生 macOS 应用；不会启动应用或更改 hooks。")
+parser = argparse.ArgumentParser(description="构建 hhhh 原生 macOS 应用；不会启动应用或更改 hooks。")
 parser.add_argument("--universal", action="store_true", help="同时编译 Apple 芯片与 Intel 版本（发布用）")
 options = parser.parse_args(sys.argv[2:])
 if platform.system() != "Darwin":
@@ -30,7 +30,7 @@ if arch not in ("arm64", "x86_64"):
 runtime = root / ".runtime/desktop"
 runtime.mkdir(parents=True, exist_ok=True)
 stage = Path(tempfile.mkdtemp(prefix="build-", dir=str(runtime)))
-app = stage / "Task Trace.app"
+app = stage / "hhhh.app"
 contents = app / "Contents"
 executable = contents / "MacOS/TaskTraceDesktop"
 resources = contents / "Resources"
@@ -95,8 +95,8 @@ try:
                    cwd=str(backend), check=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
     metadata = {
         "CFBundleIdentifier": bundle_id,
-        "CFBundleName": "Task Trace",
-        "CFBundleDisplayName": "Task Trace",
+        "CFBundleName": "hhhh",
+        "CFBundleDisplayName": "hhhh",
         "CFBundleExecutable": "TaskTraceDesktop",
         "CFBundlePackageType": "APPL",
         "CFBundleShortVersionString": "0.7.0",

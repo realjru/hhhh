@@ -10,6 +10,7 @@ PLUGIN_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLUGIN_DIR))
 from companion import Companion
 from events import EventStore, FIELD_LIMIT, compact_payload
+from settings import update_settings
 from heuristics import auto_title, brief, clean_prompt, is_automated, node_summary
 
 
@@ -55,6 +56,7 @@ class ProjectionTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.directory = Path(temporary.name)
         self.events = EventStore(self.directory)
+        update_settings({"capture": {"history": "all"}}, self.directory)  # These tests follow the replies too.
 
     def send(self, name, minute, session="s1", turn="t1", **fields):
         payload = {"hook_event_name": name, "session_id": session, "thread_id": session, "turn_id": turn,

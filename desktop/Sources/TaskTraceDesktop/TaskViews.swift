@@ -23,6 +23,8 @@ struct TaskTraceRootView: View {
     @State private var hoveredTaskID: String?
     @State private var hoveredItem: String?
     @State private var expandedNodes: Set<String> = []
+    /// For screenshots: stages to show open at launch (`-tasktrace.demoStages '("name")'`).
+    private let demoStages = Set(UserDefaults.standard.stringArray(forKey: "tasktrace.demoStages") ?? [])
     @State private var expandedLists: Set<String> = []
     @State private var drafts: [String: String] = [:]
     @State private var nodeDrafts: [String: String] = [:]
@@ -41,7 +43,6 @@ struct TaskTraceRootView: View {
     private var harnesses: [String] {
         Array(Set(model.tasks.compactMap(\.harness).filter { !$0.isEmpty })).sorted()
     }
-    private var multipleHarnesses: Bool { harnesses.count > 1 }
     private var hasFilter: Bool { !projectFilter.isEmpty || !harnessFilter.isEmpty || !searchText.isEmpty }
     private var filteredTasks: [TaskSummary] {
         let query = searchText.trimmingCharacters(in: .whitespaces).lowercased()
@@ -365,8 +366,8 @@ struct TaskTraceRootView: View {
             HStack(alignment: .center, spacing: 8) {
                 HStack(alignment: .center, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        if multipleHarnesses && (task.pinned || task.hidden), let harness = task.harness {
-                            harnessChip(harness)  // Other sections are already grouped by tool.
+                        if let harness = task.harness, !harness.isEmpty {
+                            harnessChip(harness)  // On every card: the tool is visible without reading the section title.
                         }
                         if let titleDraft = drafts[draftKey(.title, taskID: task.id)] {
                             InlineEditor(text: Binding(get: { drafts[draftKey(.title, taskID: task.id)] ?? titleDraft },
@@ -387,21 +388,6 @@ struct TaskTraceRootView: View {
                         }
                         statusTag(task)
                         Spacer(minLength: 0)
-                        if task.unreadCount > 0 && !expanded {
-                            // The only read/unread mark: opening the card counts as reading it.
-                            Text(L("\(task.unreadCount) 新", "\(task.unreadCount) new"))
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(Color.accentColor)
-                                .fixedSize()
-                                .help(L("\(task.unreadCount) 轮新进展；展开卡片即算已读", "\(task.unreadCount) new turns; opening the card marks them read"))
-                        }
-                        if !expanded {
-                            Text(relativeTime(task.activityAt))
-                                .font(.system(size: 11))
-                                .foregroundStyle(.tertiary)
-                                .monospacedDigit()
-                                .fixedSize()
-                        }
                     }
                     .contentShape(Rectangle())
                 }
@@ -417,33 +403,54 @@ struct TaskTraceRootView: View {
                 .help(rowHelp(task) + L("\n双击改名", "\nDouble-click to rename"))
                 .accessibilityLabel(L("\(task.title)，\(runtimeLabel(task.runtimeState))，\(task.unreadCount) 条新进展，\(expanded ? "收起" : "展开")详情",
                                       "\(task.title), \(runtimeLabel(task.runtimeState)), \(task.unreadCount) new updates, \(expanded ? "collapse" : "expand") details"))
-                Button {
-                    perform { try await model.setFixed(taskID: task.id, target: "title", fixed: task.titleDisplaySource != "user") }
-                } label: {
-                    Image(systemName: task.titleDisplaySource == "user" ? "lock.fill" : "lock.open")
-                        .font(.system(size: 10))
-                        .foregroundStyle(task.titleDisplaySource == "user" ? Color.accentColor : Color.secondary)
-                        .frame(width: 16, height: 22)
-                        .contentShape(Rectangle())
+                // One slot left of the pin: the new-turn count and the time; on hover the lock and hide buttons take their place.
+                ZStack(alignment: .trailing) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        if task.unreadCount > 0 && !expanded {
+                            // The only read/unread mark: opening the card counts as reading it.
+                            Text(L("\(task.unreadCount) 新", "\(task.unreadCount) new"))
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(Color.accentColor)
+                                .fixedSize()
+                        }
+                        if !expanded {
+                            Text(relativeTime(task.activityAt))
+                                .font(.system(size: 11))
+                                .foregroundStyle(.tertiary)
+                                .monospacedDigit()
+                                .fixedSize()
+                        }
+                    }
+                    .opacity(hovered ? 0 : 1)
+                    .allowsHitTesting(false)
+                    HStack(spacing: 8) {
+                        Button {
+                            perform { try await model.setFixed(taskID: task.id, target: "title", fixed: task.titleDisplaySource != "user") }
+                        } label: {
+                            Image(systemName: task.titleDisplaySource == "user" ? "lock.fill" : "lock.open")
+                                .font(.system(size: 10))
+                                .foregroundStyle(task.titleDisplaySource == "user" ? Color.accentColor : Color.secondary)
+                                .frame(width: 16, height: 22)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .hoverLabel(task.titleDisplaySource == "user" ? L("解锁名称", "Unlock name") : L("锁定名称", "Lock name"))
+                        Button {
+                            setVisibility(task.id, task.hidden ? "shown" : "hidden")
+                        } label: {
+                            Image(systemName: task.hidden ? "eye" : "eye.slash")
+                                .font(.system(size: 10))
+                                .foregroundStyle(Color.secondary)
+                                .frame(width: 16, height: 22)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .hoverLabel(task.hidden ? L("在列表中显示", "Show in list") : L("从列表隐藏", "Hide from list"))
+                    }
+                    .opacity(hovered ? 1 : 0)
+                    .allowsHitTesting(hovered)
+                    .disabled(busy || !model.isConnected)
                 }
-                .buttonStyle(.plain)
-                .opacity(hovered ? 1 : 0.011)
-                .hoverLabel(task.titleDisplaySource == "user" ? L("解锁名称", "Unlock name") : L("锁定名称", "Lock name"))
-                .disabled(busy || !model.isConnected)
-                // Hide, like the lock: shown on hover, always shown while the card is hidden.
-                Button {
-                    setVisibility(task.id, task.hidden ? "shown" : "hidden")
-                } label: {
-                    Image(systemName: task.hidden ? "eye" : "eye.slash")
-                        .font(.system(size: 10))
-                        .foregroundStyle(Color.secondary)
-                        .frame(width: 16, height: 22)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .opacity(hovered || task.hidden ? 1 : 0.011)
-                .hoverLabel(task.hidden ? L("在列表中显示", "Show in list") : L("从列表隐藏", "Hide from list"))
-                .disabled(busy || !model.isConnected)
                 Button {
                     setTaskPin(task, pinned: !task.pinned)
                 } label: {
@@ -602,8 +609,7 @@ struct TaskTraceRootView: View {
             }
             overview(task)
             notesBlock(task)
-            stagesView(task)
-            conversation(task)
+            pathView(task, finished: row.nextOwner == "none")
         }
         // Seen once the card has been open for a moment.
         .task(id: task.id + ":" + unread.joined(separator: ",")) {
@@ -617,28 +623,24 @@ struct TaskTraceRootView: View {
     /// Why (goal), where (status), what next — the three questions on return.
     @ViewBuilder
     private func overview(_ task: TraceTask) -> some View {
-        let recapOnly = task.status.isEmpty && (task.hostRecap ?? "").isEmpty == false
+        // No card yet: nothing was written by an AI or by hand. The title is all there is to show.
+        let blank = task.summary.isEmpty && task.status.isEmpty && task.nextStep.isEmpty && task.stages.isEmpty
+            && !isEditing(.summary, taskID: task.id) && !isEditing(.status, taskID: task.id) && !isEditing(.nextStep, taskID: task.id)
         VStack(alignment: .leading, spacing: 6) {
+            if blank {
+                Text(task.liveCapture ? L("AI 还没有更新这张卡片", "The AI has not updated this card yet")
+                                      : L("尚未启用任务卡更新，请在设置中启用", "Card updates are not turned on. Turn them on in Settings"))
+                    .font(.callout).foregroundStyle(.secondary)
+                    .help(task.liveCapture
+                          ? L("这个会话已接入，AI 在任务有进展时会写卡片", "This session is connected; the AI writes the card once the task moves")
+                          : L("这个会话来自工具的历史记录。在设置 → AI 工具里打开这个工具，之后新开的会话会自动更新",
+                              "This session comes from the tool's history. Turn the tool on in Settings → AI tools; new sessions then update on their own"))
+            }
             if !task.summary.isEmpty || isEditing(.summary, taskID: task.id) {
-                labeled("scope", color: .secondary, help: L("背景", "Background"), fix: (task, "summary")) { editableText(.summary, task: task) }
-            } else if !task.firstRequest.isEmpty {
-                labeled("quote.opening", color: .secondary, help: L("会话的第一个请求（原话，不是归纳）", "The session's first request (verbatim, not a summary)")) {
-                    expandable(L("最初的请求：", "First request: ") + task.firstRequest, key: task.id + "::first", color: .secondary, lines: 2,
-                               onEdit: { drafts[draftKey(.summary, taskID: task.id)] = "" })
-                        .help(L("双击填写目标", "Double-click to write the goal"))
-                }
+                labeled("scope", color: .primary, help: L("背景", "Background"), fix: (task, "summary")) { editableText(.summary, task: task) }
             }
             if !task.status.isEmpty || isEditing(.status, taskID: task.id) {
-                labeled("flag", color: .primary, help: L("当前进展", "Current status"), fix: (task, "status")) { editableText(.status, task: task) }
-            } else if recapOnly, let recap = task.hostRecap {
-                labeled("text.bubble", color: .secondary, help: L("宿主生成的会话回顾", "Recap generated by the host")) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        expandable(recap, key: task.id + "::recap", color: .secondary,
-                                   onEdit: { drafts[draftKey(.status, taskID: task.id)] = recap })
-                            .help(L("双击把它改写为当前进展", "Double-click to turn it into the current status"))
-                        Text(L("来自 \(harnessName(task.harness ?? "")) 的会话回顾", "Recap from \(harnessName(task.harness ?? ""))")).font(.caption2).foregroundStyle(.tertiary)
-                    }
-                }
+                labeled("flag", color: .primary, help: L("现状", "Status"), fix: (task, "status")) { editableText(.status, task: task) }
             }
             if !task.nextStep.isEmpty || isEditing(.nextStep, taskID: task.id) {
                 labeled("arrow.turn.down.right", color: .accentColor, help: L("下一步", "Next step"), fix: (task, "next_step")) { editableText(.nextStep, task: task) }
@@ -651,7 +653,7 @@ struct TaskTraceRootView: View {
         let key = fix.map { $0.0.id + "::fix:" + $0.1 } ?? ""
         return HStack(alignment: .firstTextBaseline, spacing: 7) {
             Image(systemName: symbol).font(.system(size: 10)).foregroundStyle(color.opacity(0.7)).frame(width: 12)
-                .help(help).accessibilityLabel(help)
+                .accessibilityLabel(help)
             content()
             if let (task, field) = fix {
                 fixedToggle(task: task, target: field, fixed: task.manualFields.contains(field), key: key)
@@ -659,6 +661,11 @@ struct TaskTraceRootView: View {
         }
         // The whole row, including the empty space and the lock, is one hover area.
         .contentShape(Rectangle())
+        // Which line this is (background, status, next step), without replacing what VoiceOver reads.
+        .onHover { hovering in
+            if hovering { HoverLabelPanel.shared.show(help) } else { HoverLabelPanel.shared.hide(help) }
+        }
+        .onDisappear { HoverLabelPanel.shared.hide(help) }
         .onHover { hovering in
             guard !key.isEmpty else { return }
             if hovering { hoveredItem = key } else if hoveredItem == key { hoveredItem = nil }
@@ -917,67 +924,201 @@ struct TaskTraceRootView: View {
         .background(alignment: .leading) { connector(isLast) }
     }
 
-    /// The task's major stages, oldest first; the last one is where it stands now.
+    /// The path: how the task got here. A few periods of work, oldest first, the last one current, with a
+    /// pivot where the direction changed. A period opens to the turns it covers.
     @ViewBuilder
-    private func stagesView(_ task: TraceTask) -> some View {
-        if !task.stages.isEmpty {
+    private func pathView(_ task: TraceTask, finished: Bool) -> some View {
+        let turns = pathTurns(task)
+        // A question and its answer have no path to show.
+        if !task.stages.isEmpty && turns.count > 3 {
+            let groups = stageTurns(task.stages, turns)
+            let lastStage = task.stages.lastIndex { !$0.isPivot }
+            let collapseKey = task.id + "::trace-collapsed"
+            let collapsed = expandedLists.contains(collapseKey)
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(task.stages.enumerated()), id: \.element.id) { index, stage in
-                    let current = index == task.stages.count - 1
-                    HStack(alignment: .firstTextBaseline, spacing: 9) {
-                        Circle().fill(current ? Color.accentColor : Color.secondary.opacity(0.4))
-                            .frame(width: 7, height: 7)
-                        Text(stage.title)
-                            .font(current ? .callout.weight(.medium) : .callout)
-                            .foregroundStyle(current ? Color.primary : Color.secondary)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.bottom, current ? 0 : 9)
-                    .background(alignment: .leading) { connector(current) }
-                }
-            }
-            .help(L("任务的主要阶段，最后一个是现在所处的阶段", "The task's major stages; the last one is the current stage"))
-        }
-    }
-
-    /// The conversation itself, one line per turn, for when the card is not enough. Folded by default.
-    @ViewBuilder
-    private func conversation(_ task: TraceTask) -> some View {
-        let nodes = task.nodes
-        if !nodes.isEmpty {
-            let key = task.id + "::turns"
-            let open = expandedLists.contains(key)
-            // One saved text per turn; older cards grouped several turns into one point.
-            let turns = max(nodes.reduce(0) { $0 + $1.sources.count }, nodes.count)
-            VStack(alignment: .leading, spacing: 8) {
                 Button {
-                    if open { expandedLists.remove(key) } else { expandedLists.insert(key) }
+                    if collapsed { expandedLists.remove(collapseKey) } else { expandedLists.insert(collapseKey) }
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: open ? "chevron.down" : "chevron.right").font(.system(size: 9, weight: .semibold))
-                        Text(L("对话 \(turns) 轮", turns == 1 ? "1 turn" : "\(turns) turns")).font(.caption.weight(.medium))
+                        Image(systemName: collapsed ? "chevron.right" : "chevron.down").font(.system(size: 9, weight: .semibold))
+                        Text(L("路径", "Path")).font(.caption.weight(.medium))
+                        if collapsed { Text("\(task.stages.count)").font(.caption).foregroundStyle(.tertiary) }
+                        Spacer(minLength: 0)
                     }
                     .foregroundStyle(.secondary)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(L("每一轮的原话；点开某一轮看完整内容", "Each turn's original text; open one to read it in full"))
-                if open {
-                    let allKey = task.id + "::turns-all"
-                    let shown = expandedLists.contains(allKey) || nodes.count <= 8 ? nodes : Array(nodes.suffix(8))
-                    if shown.count < nodes.count {
-                        Button(L("显示更早的 \(nodes.count - shown.count) 轮", "Show \(nodes.count - shown.count) earlier turns")) {
-                            expandedLists.insert(allKey)
-                        }
-                        .buttonStyle(.borderless).font(.caption)
+                .hoverLabel(collapsed ? L("展开路径", "Expand path") : L("收起路径", "Collapse path"))
+                .padding(.bottom, collapsed ? 0 : 7)
+                if !collapsed {
+                ForEach(Array(task.stages.enumerated()), id: \.element.id) { index, stage in
+                    stageRow(stage, task: task, turns: groups[index] ?? [], current: index == lastStage, finished: finished && index == lastStage,
+                             isLast: index == task.stages.count - 1,
+                             // Stages first written together share one start: their turns sit under the last of them.
+                             shared: index > 0 && !stage.isPivot && task.stages[..<index].contains { !$0.isPivot && $0.startedAt == stage.startedAt })
+                }
+                }
+            }
+        }
+    }
+
+    private func pathTurns(_ task: TraceTask) -> [TraceSource] {
+        task.nodes.flatMap(\.sources).sorted { traceDate($0.createdAt) < traceDate($1.createdAt) }
+    }
+
+    /// Each turn belongs to the last stage that had started by then; turns from before any start go to the first.
+    private func stageTurns(_ stages: [TraceStage], _ turns: [TraceSource]) -> [Int: [TraceSource]] {
+        let starts = stages.enumerated().filter { !$0.element.isPivot }
+            .map { (index: $0.offset, date: traceDate($0.element.startedAt ?? "")) }
+        guard let first = starts.first else { return [:] }
+        let earliest = starts.last { $0.date == first.date }?.index ?? first.index
+        var result: [Int: [TraceSource]] = [:]
+        for turn in turns {
+            let date = traceDate(turn.createdAt)
+            result[starts.last { $0.date <= date }?.index ?? earliest, default: []].append(turn)
+        }
+        return result
+    }
+
+    private func stageRow(_ stage: TraceStage, task: TraceTask, turns: [TraceSource], current: Bool, finished: Bool, isLast: Bool, shared: Bool) -> some View {
+        let key = task.id + "::stage:" + stage.title
+        let readable = turns.filter { !$0.excerpt.isEmpty }
+        let open = (expandedNodes.contains(key) || demoStages.contains(stage.title)) && !readable.isEmpty
+        return HStack(alignment: .top, spacing: 9) {
+            Group {
+                if stage.isPivot {
+                    Image(systemName: "arrow.triangle.branch").font(.system(size: 9, weight: .semibold)).foregroundStyle(Color.orange)
+                } else if finished {
+                    Image(systemName: "checkmark.circle.fill").font(.system(size: 9)).foregroundStyle(Color.green)
+                } else {
+                    Circle().fill(current ? Color.accentColor : Color.secondary.opacity(0.4)).frame(width: 7, height: 7)
+                }
+            }
+            .frame(width: 7, height: 7).padding(.top, 5)
+            .hoverLabel(stage.isPivot ? L("转向", "Pivot") : finished ? L("已完成", "Done") : current ? L("当前", "Current") : L("路径点", "Path point"))
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if let draft = nodeDrafts[key] {
+                        InlineEditor(text: Binding(get: { nodeDrafts[key] ?? draft }, set: { nodeDrafts[key] = $0 }),
+                                     onCommit: { saveStage(stage, task: task, key: key) },
+                                     onCancel: { nodeDrafts.removeValue(forKey: key) })
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        Text((stage.isPivot ? L("转向：", "Pivot: ") : "") + stage.title)
+                            .font(current ? .callout.weight(.medium) : .callout)
+                            .foregroundStyle(current ? Color.primary : Color.secondary)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(shown.enumerated()), id: \.element.id) { index, node in
-                            timelineNode(node, task: task, isLast: index == shown.count - 1)
-                        }
+                    Text(stageMeta(stage, turns: turns, shared: shared))
+                        .font(.system(size: 10)).foregroundStyle(.tertiary).monospacedDigit().fixedSize()
+                    if !readable.isEmpty {
+                        Image(systemName: open ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 8, weight: .semibold)).foregroundStyle(.tertiary)
+                    }
+                    Button {
+                        perform { try await model.editStage(taskID: task.id, title: stage.title, fixed: !stage.isFixed) }
+                    } label: {
+                        Image(systemName: stage.isFixed ? "lock.fill" : "lock.open").font(.system(size: 10))
+                            .foregroundStyle(stage.isFixed ? Color.accentColor : Color.secondary)
+                            .frame(width: 16, height: 16).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .opacity(hoveredItem == key ? 1 : stage.isFixed ? 0.5 : 0.011)
+                    .hoverLabel(stage.isFixed ? L("解锁：AI 可以再改写它", "Unlock: AI may reword it again") : L("锁定：AI 保持原样", "Lock: AI keeps it as written"))
+                    .disabled(busy || !model.isConnected)
+                }
+                .contentShape(Rectangle())
+                .onHover { hovering in
+                    if hovering { hoveredItem = key } else if hoveredItem == key { hoveredItem = nil }
+                }
+                // As in the list above: a single click opens the turns, a double click rewords in place.
+                .taps(enabled: nodeDrafts[key] == nil,
+                      single: { if !readable.isEmpty { if open { expandedNodes.remove(key) } else { expandedNodes.insert(key) } } },
+                      double: { nodeDrafts[key] = stage.title })
+                .help(readable.isEmpty
+                      ? (turns.isEmpty ? L("双击编辑", "Double-click to edit")
+                                       : L("这些轮次没有保存原话（见设置里的「会话历史」）；双击编辑", "No text was kept for these turns (see History in Settings); double-click to edit"))
+                      : L("单击查看这一段的原话，双击编辑", "Click for this period's turns, double-click to edit"))
+                .accessibilityAddTraits(.isButton)
+                .contextMenu {
+                    Button(L("编辑", "Edit")) { nodeDrafts[key] = stage.title }
+                    Button(L("复制", "Copy")) { copy(stage.title, marker: key) }
+                    Button(stage.isFixed ? L("解锁", "Unlock") : L("锁定", "Lock")) {
+                        perform { try await model.editStage(taskID: task.id, title: stage.title, fixed: !stage.isFixed) }
+                    }
+                    Divider()
+                    Button(L("删除", "Delete"), role: .destructive) {
+                        perform { try await model.editStage(taskID: task.id, title: stage.title, delete: true) }
+                    }
+                }
+                if open { stageTurnList(readable, key: key, task: task) }
+            }
+            .padding(.bottom, isLast ? 0 : 9)
+        }
+        .background(alignment: .leading) { connector(isLast) }
+    }
+
+    /// "9 轮 · 11/15": how many turns the period covers and when it began. A pivot shows its date only.
+    private func stageMeta(_ stage: TraceStage, turns: [TraceSource], shared: Bool) -> String {
+        if stage.isPivot { return stage.startedAt.map(shortTime) ?? "" }
+        guard !turns.isEmpty else { return "" }
+        return L("\(turns.count) 轮", turns.count == 1 ? "1 turn" : "\(turns.count) turns") + " · " + shortTime(turns[0].createdAt)
+    }
+
+    /// The turns of one period, one line each (what was asked); a turn opens to its full text.
+    private func stageTurnList(_ turns: [TraceSource], key: String, task: TraceTask) -> some View {
+        let allKey = key + "::all"
+        let shown = expandedLists.contains(allKey) || turns.count <= 6 ? turns : Array(turns.suffix(6))
+        return VStack(alignment: .leading, spacing: 5) {
+            if shown.count < turns.count {
+                Button(L("显示更早的 \(turns.count - shown.count) 轮", "Show \(turns.count - shown.count) earlier turns")) { expandedLists.insert(allKey) }
+                    .buttonStyle(.borderless).font(.caption)
+            }
+            ForEach(shown) { turn in
+                let turnKey = key + "::" + turn.id
+                let full = expandedNodes.contains(turnKey)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(turnLine(turn.excerpt)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(shortTime(turn.createdAt)).font(.system(size: 10)).foregroundStyle(.quaternary).monospacedDigit()
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { if full { expandedNodes.remove(turnKey) } else { expandedNodes.insert(turnKey) } }
+                    .accessibilityAddTraits(.isButton)
+                    if full {
+                        sourceView(turn, task: task)
+                            .padding(8)
+                            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
                     }
                 }
             }
+        }
+        .padding(.leading, 2)
+    }
+
+    /// One line for a turn: what the person asked, or the reply when nothing was asked.
+    private func turnLine(_ excerpt: String) -> String {
+        let asked = "用户输入：\n", replied = "本轮回复：\n"
+        var text = excerpt
+        if let range = text.range(of: asked), range.lowerBound == text.startIndex {
+            text = String(text[range.upperBound...])
+            if let reply = text.range(of: "\n\n" + replied) { text = String(text[..<reply.lowerBound]) }
+            return (text.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? "")
+        }
+        if let range = text.range(of: replied) { text = String(text[range.upperBound...]) }
+        return "AI：" + (text.split(whereSeparator: \.isNewline).first.map(String.init) ?? "")
+    }
+
+    private func saveStage(_ stage: TraceStage, task: TraceTask, key: String) {
+        guard let value = nodeDrafts[key]?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty, value != stage.title else {
+            nodeDrafts.removeValue(forKey: key); return
+        }
+        perform {
+            try await model.editStage(taskID: task.id, title: stage.title, newTitle: value)
+            nodeDrafts.removeValue(forKey: key)
         }
     }
 
@@ -1381,7 +1522,7 @@ struct TaskTraceRootView: View {
             editor(field, task: task)
         } else {
             expandable(field.value(in: task), key: task.id + "::text:" + field.rawValue,
-                       color: field == .summary ? .secondary : .primary, lines: field == .notes ? 6 : 3,
+                       color: .primary, lines: field == .notes ? 6 : 3,
                        onEdit: { beginEditing(field, task: task) })
                 .help(field.label + (task.manualFields.contains(field.rawValue) ? L("（已锁定，AI 不会改写）", " (locked; AI will not rewrite it)") : "") + L("，双击编辑", "; double-click to edit"))
         }
@@ -1577,6 +1718,7 @@ private struct TaskTraceSettingsView: View {
     @State private var summaryMode = "harness"
     @State private var backgroundRunner = "auto"
     @State private var aiScope = "pinned"
+    @State private var history = "prompts"
     @State private var initialized = false
     @State private var saving = false
     @State private var installing: String?
@@ -1626,6 +1768,13 @@ private struct TaskTraceSettingsView: View {
                         Text(L("所有本机项目", "All projects on this Mac")).tag("all")
                         Text(L("指定项目", "Selected projects")).tag("projects")
                     }
+                    Picker(L("会话历史", "History"), selection: $history) {
+                        Text(L("只存你的提问", "Your prompts only")).tag("prompts")
+                        Text(L("提问和 AI 回复", "Prompts and replies")).tag("all")
+                        Text(L("都不存", "Nothing")).tag("none")
+                    }
+                    .help(L("每一轮对话保存哪些原话到本机。只影响之后的对话；不保存时，卡片里的阶段无法展开查看原话。",
+                            "Which of each turn's text is kept on this Mac. Applies to turns from now on; with nothing kept, a stage on the card cannot be opened to its turns."))
                     if scope == "projects" {
                         TextEditor(text: $rootsText)
                             .font(.system(.callout, design: .monospaced))
@@ -1664,6 +1813,7 @@ private struct TaskTraceSettingsView: View {
         .onChange(of: aiEnabled) { _, _ in saveIfReady() }
         .onChange(of: aiScope) { _, _ in saveIfReady() }
         .onChange(of: titleMode) { _, _ in saveIfReady() }
+        .onChange(of: history) { _, _ in saveIfReady() }
         .onChange(of: captureEnabled) { _, _ in saveIfReady() }
         .onChange(of: scope) { _, newValue in if newValue == "all" { saveIfReady() } }
     }
@@ -1699,8 +1849,8 @@ private struct TaskTraceSettingsView: View {
             Button(L("取消", "Cancel"), role: .cancel) {}
             Button(L("关闭", "Turn off")) { setHooks(h, false) }
         } message: { h in
-            Text(L("只从 \(h.configPath ?? "") 去掉 Task Trace 的 hooks，其他设置不动。之后 \(h.label) 的新会话不再实时记录，会话 AI 也不再维护任务卡；已有记录保留。",
-                   "Only Task Trace's hooks are taken out of \(h.configPath ?? ""); nothing else changes. New \(h.label) sessions will no longer be traced live and their AI will stop keeping task cards; existing records stay."))
+            Text(L("只从 \(h.configPath ?? "") 去掉 hhhh 的 hooks，其他设置不动。之后 \(h.label) 的新会话不再实时记录，会话 AI 也不再维护任务卡；已有记录保留。",
+                   "Only hhhh's hooks are taken out of \(h.configPath ?? ""); nothing else changes. New \(h.label) sessions will no longer be traced live and their AI will stop keeping task cards; existing records stay."))
         }
     }
 
@@ -1788,16 +1938,16 @@ private struct TaskTraceSettingsView: View {
             }
             HStack {
                 Spacer()
-                Button(L("卸载 Task Trace…", "Uninstall Task Trace…"), role: .destructive) { confirmUninstall = true }
+                Button(L("卸载 hhhh…", "Uninstall hhhh…"), role: .destructive) { confirmUninstall = true }
                     .controlSize(.small)
             }
-            .confirmationDialog(L("卸载 Task Trace？", "Uninstall Task Trace?"), isPresented: $confirmUninstall) {
+            .confirmationDialog(L("卸载 hhhh？", "Uninstall hhhh?"), isPresented: $confirmUninstall) {
                 Button(L("移除 hooks 并删除所有数据", "Remove hooks and delete all data"), role: .destructive) { uninstall(deleteData: true) }
                 Button(L("只移除 hooks，保留数据", "Remove hooks, keep data")) { uninstall(deleteData: false) }
                 Button(L("取消", "Cancel"), role: .cancel) {}
             } message: {
-                Text(L("会从所有 AI 工具里移除 Task Trace 的 hooks 和插件，然后把应用移到废纸篓。删除数据会同时删掉本机记录、备份，以及留在各工具目录里的配置备份。",
-                       "Removes Task Trace's hooks and plugins from every AI tool, then moves the app to the Trash. Deleting data also removes the local records, backups and the config backups left in each tool's folder."))
+                Text(L("会从所有 AI 工具里移除 hhhh 的 hooks 和插件，然后把应用移到废纸篓。删除数据会同时删掉本机记录、备份，以及留在各工具目录里的配置备份。",
+                       "Removes hhhh's hooks and plugins from every AI tool, then moves the app to the Trash. Deleting data also removes the local records, backups and the config backups left in each tool's folder."))
             }
           }
             .alert(L("删除较早的 \(storage.backups.count - 1) 个备份？", "Delete the \(storage.backups.count - 1) older backups?"), isPresented: $confirmPrune) {
@@ -1848,7 +1998,7 @@ private struct TaskTraceSettingsView: View {
         case "disabled":
             return (L("已停用", "Disabled"), .gray, L("hooks 已写入，但被 \(h.label) 的设置关掉了，不会运行。", "The hooks are written but a \(h.label) setting turns them off, so they do not run.") + note + checked)
         case "manual":
-            // A switch Task Trace cannot read: events that arrived are the proof it is on.
+            // A switch hhhh cannot read: events that arrived are the proof it is on.
             if h.lastHookAt != nil {
                 return (L("已安装", "Installed"), .green, L("hooks 已写入 \(file)，并且已经送来过事件。", "Hooks are in \(file) and have delivered events.") + note)
             }
@@ -1874,6 +2024,7 @@ private struct TaskTraceSettingsView: View {
         captureEnabled = capture.enabled
         scope = capture.scope
         rootsText = capture.roots.joined(separator: "\n")
+        history = capture.history ?? "prompts"
         aiEnabled = ai.enabled
         titleMode = ai.titleMode
         summaryMode = ai.summaryMode
@@ -1898,7 +2049,7 @@ private struct TaskTraceSettingsView: View {
         Task { @MainActor in
             do {
                 try await model.updateSettings(
-                    capture: CaptureSettings(enabled: captureEnabled, scope: scope, roots: roots),
+                    capture: CaptureSettings(enabled: captureEnabled, scope: scope, roots: roots, history: history),
                     ai: AISettings(enabled: aiEnabled, titleMode: titleMode, summaryMode: summaryMode,
                                    backgroundRunner: backgroundRunner, scope: aiScope, language: language))
             } catch { self.error = error.localizedDescription }
@@ -2017,7 +2168,6 @@ private final class DateCache {
         return formatter
     }
     var clock: DateFormatter { formatter("HH:mm", "HH:mm") }
-    var yesterday: DateFormatter { formatter("昨天 HH:mm", "'Yesterday' HH:mm") }
     var weekday: DateFormatter { formatter("EEE", "EEE") }
     var day: DateFormatter { formatter("M/d", "M/d") }
 
@@ -2054,7 +2204,7 @@ private func relativeTime(_ value: String) -> String {
     if seconds < 3600 { return L("\(Int(seconds / 60)) 分钟前", "\(Int(seconds / 60)) min ago") }
     let cache = DateCache.shared
     if calendar.isDateInToday(date) { return cache.clock.string(from: date) }
-    if calendar.isDateInYesterday(date) { return cache.yesterday.string(from: date) }
+    if calendar.isDateInYesterday(date) { return L("昨天", "Yesterday") }  // The time of day only for today.
     if seconds < 7 * 86400 { return cache.weekday.string(from: date) }
     return cache.day.string(from: date)
 }

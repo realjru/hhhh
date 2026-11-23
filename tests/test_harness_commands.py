@@ -80,6 +80,7 @@ class GeneratedHookCommandsTests(unittest.TestCase):
                         self.assertNotIn('decision', reply)
                     else:
                         self.assertEqual(reply, expected)
+            __import__('settings').update_settings({"capture": {"history": "all"}}, directory / 'data')  # These tests follow the replies too.
             inbox = EventStore(directory / 'data')
             outcome = inbox.process_pending()
             self.assertEqual(outcome['failed'], 0)

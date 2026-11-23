@@ -56,18 +56,18 @@ final class BackendSupervisor: ObservableObject {
         let compatible = await health()
         guard !closing else { return }
         if let compatible {
-            startupError = compatible ? nil : L("本地服务版本不兼容或端口已占用。请退出旧版 Task Trace 后重试。", "The local service is incompatible or the port is in use. Quit the old Task Trace and try again.")
+            startupError = compatible ? nil : L("本地服务版本不兼容或端口已占用。请退出旧版 hhhh 后重试。", "The local service is incompatible or the port is in use. Quit the old hhhh and try again.")
             return
         }
         if process?.isRunning == true { return }
         guard let resources = Bundle.main.resourceURL else {
-            startupError = L("未找到应用资源。请运行安装脚本后打开 Task Trace.app。", "App resources not found. Run the install script, then open Task Trace.app.")
+            startupError = L("未找到应用资源。请运行安装脚本后打开 hhhh.app。", "App resources not found. Run the install script, then open hhhh.app.")
             return
         }
         let backend = resources.appendingPathComponent("companion", isDirectory: true)
         let entry = backend.appendingPathComponent("companion.py")
         guard FileManager.default.fileExists(atPath: entry.path) else {
-            startupError = L("应用缺少本地采集服务。请重新构建并安装 Task Trace.app。", "The app is missing its local service. Rebuild and reinstall Task Trace.app.")
+            startupError = L("应用缺少本地采集服务。请重新构建并安装 hhhh.app。", "The app is missing its local service. Rebuild and reinstall hhhh.app.")
             return
         }
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -76,8 +76,8 @@ final class BackendSupervisor: ObservableObject {
         // /usr/bin/python3 is only a stub (it opens an install dialog) until the Command Line Tools are installed.
         let tools = Self.commandLineToolsInstalled()
         guard let python = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) && (tools || !$0.hasPrefix("/usr/bin/")) }) else {
-            startupError = L("需要 Python 3：请在终端运行 xcode-select --install 安装 Apple 命令行工具（或用 Homebrew 安装 python），然后重新打开 Task Trace。",
-                             "Python 3 is needed: run xcode-select --install in Terminal to install Apple's Command Line Tools (or install python with Homebrew), then reopen Task Trace.")
+            startupError = L("需要 Python 3：请在终端运行 xcode-select --install 安装 Apple 命令行工具（或用 Homebrew 安装 python），然后重新打开 hhhh。",
+                             "Python 3 is needed: run xcode-select --install in Terminal to install Apple's Command Line Tools (or install python with Homebrew), then reopen hhhh.")
             return
         }
         do {
@@ -240,7 +240,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         panel = TracePanel(contentRect: NSRect(x: 0, y: 0, width: 390, height: 520),
                            styleMask: [.titled, .closable, .miniaturizable, .resizable],
                            backing: .buffered, defer: false)
-        panel.title = L("任务脉络", "Task Trace")
+        panel.title = L("hhhh", "hhhh")
         panel.titleVisibility = .visible
         panel.identifier = NSUserInterfaceItemIdentifier("tasktrace.main")
         panel.isReleasedWhenClosed = false
@@ -268,11 +268,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let main = NSMenu()
         let application = NSMenuItem()
         let appMenu = NSMenu()
-        let about = NSMenuItem(title: L("关于任务脉络", "About Task Trace"), action: #selector(showAbout), keyEquivalent: "")
+        let about = NSMenuItem(title: L("关于hhhh", "About hhhh"), action: #selector(showAbout), keyEquivalent: "")
         about.target = self
         appMenu.addItem(about)
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: L("退出任务脉络", "Quit Task Trace"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: L("退出hhhh", "Quit hhhh"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         application.submenu = appMenu
         main.addItem(application)
         let edit = NSMenuItem()
@@ -292,8 +292,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func makeStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = Self.traceIcon(dashed: false)
-        statusItem.button?.toolTip = L("任务脉络 · Control–Option–T 显示或隐藏", "Task Trace · Control–Option–T to show or hide")
-        statusItem.button?.setAccessibilityLabel(L("任务脉络菜单", "Task Trace menu"))
+        statusItem.button?.toolTip = L("hhhh · Control–Option–T 显示或隐藏", "hhhh · Control–Option–T to show or hide")
+        statusItem.button?.setAccessibilityLabel(L("hhhh菜单", "hhhh menu"))
         // A dashed trace while session AIs are not keeping cards.
         iconWatch = model.$ai.receive(on: RunLoop.main).sink { [weak self] ai in
             self?.statusItem.button?.image = Self.traceIcon(dashed: ai?.enabled == false)
@@ -342,21 +342,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         statusItem.menu = menu
     }
 
-    /// Two points joined by a curve — a trace. Dashed while task card updates are off.
+    /// An "h" of three points: one on top, the line forking down to two. Dashed while task card updates are off.
     static func traceIcon(dashed: Bool) -> NSImage {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
             NSColor.black.setStroke()
             NSColor.black.setFill()
-            let start = NSPoint(x: 4, y: 13.5), end = NSPoint(x: 14, y: 4.5)
-            let curve = NSBezierPath()
-            curve.move(to: start)
-            curve.curve(to: end, controlPoint1: NSPoint(x: 13, y: 15), controlPoint2: NSPoint(x: 5, y: 3))
-            curve.lineWidth = 1.6
-            curve.lineCapStyle = .round
-            if dashed { curve.setLineDash([2.2, 2.2], count: 2, phase: 0) }
-            curve.stroke()
-            for point in [start, end] {
-                NSBezierPath(ovalIn: NSRect(x: point.x - 2.2, y: point.y - 2.2, width: 4.4, height: 4.4)).fill()
+            let top = NSPoint(x: 5.5, y: 14.5), left = NSPoint(x: 5.5, y: 3.5), right = NSPoint(x: 12.5, y: 3.5)
+            let line = NSBezierPath()
+            line.move(to: top)
+            line.line(to: left)
+            line.move(to: NSPoint(x: 5.5, y: 7.5))
+            line.curve(to: NSPoint(x: 12.5, y: 7.5), controlPoint1: NSPoint(x: 5.5, y: 12), controlPoint2: NSPoint(x: 12.5, y: 12))
+            line.line(to: right)
+            line.lineWidth = 1.5
+            line.lineCapStyle = .round
+            if dashed { line.setLineDash([2.2, 2.2], count: 2, phase: 0) }
+            line.stroke()
+            for point in [top, left, right] {
+                NSBezierPath(ovalIn: NSRect(x: point.x - 2.1, y: point.y - 2.1, width: 4.2, height: 4.2)).fill()
             }
             return true
         }
@@ -452,7 +455,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     @objc private func showAbout() {
         let alert = NSAlert()
-        alert.messageText = L("任务脉络 · Task Trace", "Task Trace")
+        alert.messageText = L("hhhh", "hhhh")
         alert.informativeText = L("原生桌面组件 0.7.0\n\n点击任务查看详情，图钉把任务固定在顶部；窗口顶部图钉让窗口保持在最前。\nControl–Option–T：显示或隐藏\n\n任务数据保存在本机。归纳方式可在设置中选择。", "Native desktop widget 0.7.0\n\nClick a task for details; the pin keeps a task at the top, the window pin keeps the window in front.\nControl–Option–T: show or hide\n\nTask data stays on this Mac.")
             + (shortcutRegistered ? "" : L("\n\n快捷键注册失败，可能已被其他应用占用；可使用菜单栏唤起。", "\n\nThe shortcut could not be registered (another app may use it); use the menu bar instead."))
         alert.addButton(withTitle: L("好", "OK"))

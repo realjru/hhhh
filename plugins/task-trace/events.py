@@ -115,6 +115,17 @@ def compact_payload(payload):
     return result
 
 
+def without_text(payload):
+    """A processed event without conversation text: identifiers, names and other short values only."""
+    return {key: value for key, value in payload.items()
+            if isinstance(value, (bool, int, float)) or value is None
+            or (isinstance(value, str) and len(value) <= 200 and key not in TEXT_KEYS)}
+
+
+TEXT_KEYS = frozenset({"prompt", "user_prompt", "input", "message", "text", "content", "response", "error",
+                       "last_assistant_message", "tool_input", "tool_response", "tool_output", "recap", "summary"})
+
+
 def session_origin(transcript_path, harness="codex"):
     """Backward-compatible wrapper: origin from transcript metadata only."""
     return transcript_origin(harness, transcript_path)
@@ -463,7 +474,7 @@ class EventStore:
         if thread is None:
             return
         task = connection.execute("SELECT * FROM tasks WHERE id=?", (thread["task_id"],)).fetchone()
-        turns = connection.execute("""SELECT prompt,response FROM capture_turns WHERE source_key=?
+        turns = connection.execute("""SELECT prompt,response,prompt_at FROM capture_turns WHERE source_key=?
             ORDER BY COALESCE(prompt_at,created_at),created_at""", (source_key,)).fetchall()
         prompts = [turn["prompt"] for turn in turns if turn["prompt"].strip()]
         title = auto_title(prompts, thread["session_title"], thread["cwd"])
@@ -485,7 +496,7 @@ class EventStore:
             visibility = "scratch"
         elif origin == "archived":
             visibility = "archived"
-        elif any(turn["prompt"].strip() or turn["response"].strip() for turn in turns):
+        elif any(turn["prompt"].strip() or turn["response"].strip() or turn["prompt_at"] for turn in turns):
             visibility = "visible"
         else:
             visibility = "empty"
@@ -734,7 +745,8 @@ class EventStore:
         timestamp = event["received_at"]
         prompt = payload.get("prompt") if isinstance(payload.get("prompt"), str) else ""
         prompts = [prompt] if prompt.strip() else []
-        title, summary = auto_title(prompts, None, normalized["cwd"]), auto_summary(prompts)
+        kept = [] if self._history() == "none" else prompts  # Not even the first request is kept.
+        title, summary = auto_title(kept, None, normalized["cwd"]), auto_summary(kept)
         connection.execute(
             "INSERT INTO tasks(id,title,title_source,summary,status,created_at,updated_at) VALUES (?,?,'ai','','',?,?)",
             (task_id, title, timestamp, timestamp),
@@ -904,6 +916,14 @@ class EventStore:
             incoming = payload["last_assistant_message"]
             if incoming and incoming != response:
                 response = (response + "\n\n" + incoming) if response else incoming
+        history = self._history()
+        if history == "none" and name == "UserPromptSubmit" and thread["origin"] is None and is_automated(payload.get("prompt")):
+            # Without the text, later checks cannot tell a host's own automation from a person's task.
+            connection.execute("UPDATE capture_threads SET origin='automated' WHERE source_key=?", (thread["source_key"],))
+        if history != "all":
+            response = ""
+        if history == "none":
+            prompt = ""
         state, rank = {
             "UserPromptSubmit": ("running", 10), "PreToolUse": ("running", 20),
             "PostToolUse": ("running", 20), "PermissionRequest": ("waiting", 20),
@@ -919,8 +939,6 @@ class EventStore:
         source = connection.execute("SELECT * FROM sources WHERE id=?", (turn["source_id"],)).fetchone()
         node_id = source["node_id"]
         excerpt = ("用户输入：\n" + prompt if prompt else "") + ("\n\n本轮回复：\n" + response if response else "")
-        if not excerpt:
-            excerpt = "本轮事件已采集；完整原始证据保存在本地事件库。"
         connection.execute("UPDATE sources SET excerpt=?,chat_id=COALESCE(chat_id,?),is_read=CASE WHEN excerpt<>? THEN 0 ELSE is_read END WHERE id=?",
                            (excerpt, n["thread_id"] or thread["thread_id"], excerpt, turn["source_id"]))
         if payload.get("task_trace_backfill") is True:
@@ -987,6 +1005,14 @@ class EventStore:
         if result["outcome"] == "applied":
             connection.execute("UPDATE capture_threads SET last_checkpoint_at=? WHERE task_id=?", (_now(), task_id))
 
+    def _history(self):
+        """What to keep of each turn's text: prompts, all or none (Settings)."""
+        from settings import read_settings
+        try:
+            return read_settings(self.data_dir)["capture"]["history"]
+        except (OSError, ValueError):
+            return "prompts"
+
     def process_pending(self, limit=100):
         self._schema()
         limit = max(1, min(int(limit), 10000))
@@ -1008,6 +1034,9 @@ class EventStore:
                     if event["processing_state"] in ("processed", "ignored"):
                         continue
                     task_id, node_id, completed, ignored = self._project(connection, event)
+                    if self._history() != "all":
+                        connection.execute("UPDATE capture_events SET payload_json=?,raw_json='' WHERE event_id=?",
+                                           (_canonical(without_text(json.loads(event["payload_json"]))), event_id))
                     connection.execute("""
                         UPDATE capture_events SET task_id=?,node_id=?,processing_state=?,error=?,attempts=attempts+1
                         WHERE event_id=?

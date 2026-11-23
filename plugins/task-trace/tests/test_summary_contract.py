@@ -20,6 +20,7 @@ class SummaryContractTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.directory = temporary.name
         self.store = Store(self.directory)
+        update_settings({"capture": {"history": "all"}}, self.directory)  # These tests follow the replies too.
         self.events = EventStore(store=self.store)
         self.serial = 0
         self.event("UserPromptSubmit", prompt="采用 SQLite，原因是需要事务；采用原生窗口，减少内存。")

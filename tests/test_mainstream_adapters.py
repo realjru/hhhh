@@ -196,6 +196,7 @@ class NativeProjectionTests(unittest.TestCase):
         from events import EventStore
         self.directory = tempfile.TemporaryDirectory()
         self.events = EventStore(self.directory.name)
+        __import__('settings').update_settings({"capture": {"history": "all"}}, self.directory.name)  # These tests follow the replies too.
 
     def tearDown(self):
         self.directory.cleanup()

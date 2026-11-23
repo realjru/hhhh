@@ -11,7 +11,10 @@ def data_directory(value=None):
     return Path(value or os.environ.get("TASK_TRACE_DATA_DIR") or default_data_dir()).expanduser().resolve()
 
 
-DEFAULTS = {"capture": {"enabled": True, "scope": "all", "roots": []},
+DEFAULTS = {"capture": {"enabled": True, "scope": "all", "roots": [],
+                        # What Task Trace keeps of each turn's text: "prompts" (what the person typed), "all"
+                        # (also the AI's reply) or "none". Applies to turns from now on.
+                        "history": "prompts"},
             "ai": {"enabled": True, "title_mode": "ai", "summary_mode": "harness", "background_runner": "auto",
                    # "all": session AIs keep every tracked task's card; "pinned": only the tasks the person pinned.
                    "scope": "all",
@@ -42,6 +45,8 @@ def _validate(value):
     if result["ai"]["background_runner"] not in ("auto", "claude-code", "codex"):
         raise ValueError("background_runner must be auto, claude-code or codex")
     capture = result["capture"]
+    if capture["history"] not in ("prompts", "all", "none"):
+        raise ValueError("history must be prompts, all or none")
     if capture["scope"] not in ("all", "projects"):
         raise ValueError("scope must be all or projects")
     if not isinstance(capture["roots"], list) or len(capture["roots"]) > 100:

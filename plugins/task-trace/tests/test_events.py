@@ -10,6 +10,7 @@ from unittest import mock
 PLUGIN_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLUGIN_DIR))
 from events import EventStore
+from settings import update_settings
 from store import Store
 
 
@@ -23,6 +24,7 @@ class EventTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.directory = Path(self.temporary.name)
         self.events = EventStore(self.directory)
+        update_settings({"capture": {"history": "all"}}, self.directory)  # These tests follow the replies too.
 
     def payload(self, name, minute=0, **overrides):
         payload = {

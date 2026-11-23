@@ -23,6 +23,7 @@ class NativeCheckpointTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.store = Store(self.temporary.name)
         self.events = EventStore(store=self.store)
+        __import__('settings').update_settings({"capture": {"history": "all"}}, self.temporary.name)  # These tests follow the replies too.
         self.tick = 0
         self.session = "native-session"
         self.turn = "turn-1"

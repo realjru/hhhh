@@ -611,6 +611,39 @@ class TaskTraceStore:
             self._touch(connection, task_id)
             return {"task": self._full_task(connection, task_id)}
 
+    def task_edit_stage(self, task_id, title, new_title=None, delete=False, fixed=None):
+        """A person's change to one entry of the task's path: reword it (which fixes it), fix or
+        release it, or delete it. AI keeps a fixed entry as written."""
+        _text(title, "title", required=True)
+        _boolean(delete, "delete")
+        if new_title is not None:
+            _text(new_title, "new_title", required=True)
+            new_title = " ".join(new_title.split())
+            if len(new_title) > 80:
+                raise StoreError("A stage name is at most 80 characters.")
+        if fixed is not None:
+            _boolean(fixed, "fixed")
+        with self._transaction(write=True) as connection:
+            row = self._task_row(connection, task_id)
+            stages = json.loads(row["stages_json"] or "[]")
+            index = next((i for i, item in enumerate(stages) if item.get("title") == title), None)
+            if index is None:
+                raise StoreError("Stage not found in this task.")
+            if delete:
+                del stages[index]
+            else:
+                if new_title is not None and new_title != title:
+                    if any(item.get("title", "").lower() == new_title.lower() for item in stages):
+                        raise StoreError("Another stage already has this name.")
+                    stages[index]["title"], fixed = new_title, True if fixed is None else fixed
+                if fixed is True:
+                    stages[index]["fixed"] = True
+                elif fixed is False:
+                    stages[index].pop("fixed", None)
+            connection.execute("UPDATE tasks SET stages_json=? WHERE id=?", (json.dumps(stages, ensure_ascii=False), task_id))
+            self._touch(connection, task_id)
+            return {"task": self._full_task(connection, task_id)}
+
     FIXABLE = ("title", "summary", "status", "next_step")
 
     def task_set_fixed(self, task_id, target, fixed):

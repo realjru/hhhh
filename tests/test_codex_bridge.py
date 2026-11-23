@@ -167,7 +167,7 @@ class BridgeTests(unittest.TestCase):
 
     def test_packaged_bridge_matches_explicit_source_collector_path_with_spaces(self):
         source_collector = "/Users/Test User/Work Project/plugins/task-trace/collector.py"
-        packaged_directory = "/Applications/Task Trace.app/Contents/Resources/companion"
+        packaged_directory = "/Applications/hhhh.app/Contents/Resources/companion"
         expected = {"source": "user", "command": "python3 " + shlex.quote(source_collector),
                     "trustStatus": "trusted", "enabled": True}
         hooks = [expected,

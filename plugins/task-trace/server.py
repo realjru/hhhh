@@ -87,6 +87,10 @@ TOOLS = [
         "task_id": _string(), "target": _string("title, summary, status, next_step, work:<id>, node:<id> or decision:<id>"),
         "fixed": {"type": "boolean"},
     }, ("task_id", "target", "fixed")),
+    _tool("task_edit_stage", "Reword, fix, release or delete one entry of the task's path at the user's request.", {
+        "task_id": _string(), "title": _string("the entry's current name"), "new_title": _string(),
+        "delete": {"type": "boolean"}, "fixed": {"type": "boolean"},
+    }, ("task_id", "title")),
     _tool("task_edit_work", "Reword a work item at the user's request; AI keeps the wording.", {
         "task_id": _string(), "work_id": _string(), "text": _string(),
     }, ("task_id", "work_id", "text")),

@@ -54,7 +54,7 @@ class ProtocolTests(unittest.TestCase):
             "task_create", "task_list", "task_get", "task_update", "task_record_progress",
             "task_merge_progress", "task_mark_read", "task_pin", "task_pin_node", "task_suggest_topic",
             "task_resolve_topic", "task_set_visibility", "open_task_panel",
-            "task_reset_title", "task_release_field", "task_dismiss_suggestion", "task_edit_node", "task_set_work_state", "task_edit_work", "task_set_fixed",
+            "task_reset_title", "task_release_field", "task_dismiss_suggestion", "task_edit_node", "task_set_work_state", "task_edit_stage", "task_edit_work", "task_set_fixed",
             "task_edit_decision", "task_delete_item", "task_delete",
         })
         metadata = by_name["open_task_panel"]["_meta"]

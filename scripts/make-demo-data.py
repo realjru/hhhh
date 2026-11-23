@@ -5,7 +5,7 @@
 
 Run the app on it with an empty home folder, so nothing from this Mac's own sessions is imported:
 
-    HOME=<empty folder> TASK_TRACE_DATA_DIR=<data folder> "Task Trace.app/Contents/MacOS/TaskTraceDesktop" -tasktrace.onboarded YES
+    HOME=<empty folder> TASK_TRACE_DATA_DIR=<data folder> "hhhh.app/Contents/MacOS/TaskTraceDesktop" -tasktrace.onboarded YES
 """
 import argparse
 import contextlib
@@ -23,19 +23,29 @@ sys.path.insert(0, str(PLUGIN))
 TEXT = {
     "zh": [
         ("claude-code", "demo-weather", "weather-app", [
-            (2900, "做一个离线天气 App：没网的时候也能看最近的预报", "先比较了两种缓存方案，你倾向哪个？",
+            (30240, "做一个离线天气 App：没网的时候也能看最近的预报", "先比较了两种缓存方案，你倾向哪个？",
              {"title": "离线天气 App", "goal": "做一个离线也能查看天气的 App", "status": "刚开始，正在比较缓存方案",
               "next": "选定缓存方案", "next_owner": "user", "stages": ["设计方案"]}),
-            (2850, "先用 SQLite 吧", "已改为 SQLite 缓存，测试通过。",
+            (30200, "先用 SQLite 吧", "已改为 SQLite 缓存，测试通过。",
              {"goal": "做一个离线也能查看天气的 App", "status": "离线缓存已能用，正在做后台刷新",
               "next": "接入后台刷新", "next_owner": "ai", "stages": ["设计方案", "开发离线功能"]}),
-            (1500, "界面上统一用词、单位跟随系统", "改好了。", None),
-            (180, "数据超过 6 小时就提醒用户可能过期", "加好了，离线测试通过。",
+            (28800, "界面上统一用词、单位跟随系统", "改好了。", None),
+            (27300, "后台刷新太费电，改成打开 App 时再刷新", "已改为打开时刷新。", None),
+            (20160, "自己维护天气接口太累了，改用系统自带的天气服务", "可以。这样不用自建后端，但要重写数据层。我开始改。",
+             {"goal": "做一个离线也能查看天气的 App", "status": "正在把数据来源换成系统天气服务",
+              "next": "重写数据层", "next_owner": "ai",
+              "stages": ["设计方案", "开发离线功能", {"pivot": "改用系统天气服务"}, "接入系统天气服务"]}),
+            (20000, "旧的接口代码删掉", "已删除，测试通过。", None),
+            (10080, "数据超过 6 小时就提醒用户可能过期", "加好了，离线测试通过。",
              {"goal": "做一个离线也能查看天气的 App", "status": "主体功能已完成，正在打磨界面和测试",
-              "next": "根据测试结果打磨细节", "next_owner": "ai", "stages": ["设计方案", "开发离线功能", "打磨界面和测试"]}),
+              "next": "根据测试结果打磨细节", "next_owner": "ai",
+              "stages": ["设计方案", "开发离线功能", {"pivot": "改用系统天气服务"}, "接入系统天气服务", "打磨界面和测试"]}),
+            (1500, "深色模式下图标看不清", "换了一套深色图标。", None),
+            (180, "把全部测试再跑一遍", "全部通过。", None),
             (42, "下一步先做小组件还是推送？", "两个都可以：小组件更直观，推送要先申请权限。你来定。",
              {"goal": "做一个离线也能查看天气的 App", "status": "主体功能已完成，正在打磨界面和测试",
-              "next": "等你决定先做小组件还是推送", "next_owner": "user", "stages": ["设计方案", "开发离线功能", "打磨界面和测试"]}),
+              "next": "等你决定先做小组件还是推送", "next_owner": "user",
+              "stages": ["设计方案", "开发离线功能", {"pivot": "改用系统天气服务"}, "接入系统天气服务", "打磨界面和测试"]}),
         ]),
         ("codex", "demo-blog", "blog", [
             (30, "把博客从 Hexo 迁到 Astro", "迁移脚本写好了，正在转换文章…",
@@ -66,19 +76,29 @@ TEXT = {
     ],
     "en": [
         ("claude-code", "demo-weather", "weather-app", [
-            (2900, "Build an offline weather app: show the latest forecast without a network", "Compared two caches. Which do you prefer?",
+            (30240, "Build an offline weather app: show the latest forecast without a network", "Compared two caches. Which do you prefer?",
              {"title": "Offline weather app", "goal": "An app that shows the weather even offline", "status": "Just started; comparing cache options",
               "next": "Pick the cache", "next_owner": "user", "stages": ["Design"]}),
-            (2850, "Go with SQLite", "Switched to an SQLite cache; tests pass.",
+            (30200, "Go with SQLite", "Switched to an SQLite cache; tests pass.",
              {"goal": "An app that shows the weather even offline", "status": "The offline cache works; adding background refresh",
               "next": "Add background refresh", "next_owner": "ai", "stages": ["Design", "Build offline mode"]}),
-            (1500, "Unify the wording and follow the system units", "Done.", None),
-            (180, "Warn when data is older than 6 hours", "Added; offline tests pass.",
+            (28800, "Unify the wording and follow the system units", "Done.", None),
+            (27300, "Background refresh drains the battery; refresh when the app opens instead", "Now refreshes on open.", None),
+            (20160, "Running our own weather API is too much work; use the system weather service", "Sure. No backend to run, but the data layer needs a rewrite. Starting now.",
+             {"goal": "An app that shows the weather even offline", "status": "Moving the data source to the system weather service",
+              "next": "Rewrite the data layer", "next_owner": "ai",
+              "stages": ["Design", "Build offline mode", {"pivot": "Switch to system weather"}, "Connect system weather"]}),
+            (20000, "Delete the old API code", "Deleted; tests pass.", None),
+            (10080, "Warn when data is older than 6 hours", "Added; offline tests pass.",
              {"goal": "An app that shows the weather even offline", "status": "The main features are done; polishing and testing",
-              "next": "Polish details after testing", "next_owner": "ai", "stages": ["Design", "Build offline mode", "Polish and test"]}),
+              "next": "Polish details after testing", "next_owner": "ai",
+              "stages": ["Design", "Build offline mode", {"pivot": "Switch to system weather"}, "Connect system weather", "Polish and test"]}),
+            (1500, "The icons are hard to see in dark mode", "Switched to a dark icon set.", None),
+            (180, "Run the whole test suite again", "All passing.", None),
             (42, "Widget or push notifications next?", "Either works: a widget is more visible, push needs permission first. Your call.",
              {"goal": "An app that shows the weather even offline", "status": "The main features are done; polishing and testing",
-              "next": "Your call: widget or push notifications first", "next_owner": "user", "stages": ["Design", "Build offline mode", "Polish and test"]}),
+              "next": "Your call: widget or push notifications first", "next_owner": "user",
+              "stages": ["Design", "Build offline mode", {"pivot": "Switch to system weather"}, "Connect system weather", "Polish and test"]}),
         ]),
         ("codex", "demo-blog", "blog", [
             (30, "Move the blog from Hexo to Astro", "The migration script is ready; converting posts…",
@@ -122,6 +142,7 @@ def main():
 
     from events import EventStore
     from settings import update_settings
+    import checkpoint
     import trace_checkpoint
 
     update_settings({"ai": {"language": options.lang, "scope": "all", "enabled": True}}, data)
@@ -142,7 +163,10 @@ def main():
         with store._transaction() as db:
             return db.execute("SELECT task_id FROM capture_threads WHERE session_id=?", (session,)).fetchone()[0]
 
-    def update(harness, session, delta):
+    def update(harness, session, delta, minutes_ago):
+        # Stages start when the turn happened, not when this script runs.
+        stamp = (now - datetime.timedelta(minutes=minutes_ago)).isoformat().replace("+00:00", "Z")
+        checkpoint._now = lambda: stamp
         inbox = data / "demo-update.json"
         inbox.write_text(json.dumps(delta, ensure_ascii=False), encoding="utf-8")
         output = io.StringIO()
@@ -156,7 +180,7 @@ def main():
             prompt_id = "%s-p%d" % (session, number)
             send(harness, session, project, "UserPromptSubmit", minutes_ago, prompt=prompt, prompt_id=prompt_id)
             if delta:
-                update(harness, session, delta)
+                update(harness, session, delta, minutes_ago)
             if reply is not None:
                 send(harness, session, project, "Stop", minutes_ago - 1, prompt_id=prompt_id, last_assistant_message=reply)
 

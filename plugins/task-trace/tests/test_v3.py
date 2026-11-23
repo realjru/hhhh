@@ -1590,7 +1590,7 @@ class RecallCardTests(Harness):
         task = self.task()
         detailed = "取消人设（并入元记忆）、实现暂停回复、8 人狼人杀验收跑完（好人胜，规则正确）；修复伙伴把私群内容发到主群的风险；测试 206+8 通过"
         for delta in ({"status": detailed}, {"status": "主体已完成；正在测试"}, {"goal": "a" * 70},
-                      {"stages": ["一", "二", "三", "四", "五", "六", "七"]}, {"stages": ["资料卡、分组、门派标签"]},
+                      {"stages": [str(n) for n in range(13)]}, {"stages": ["测试", {"pivot": "改做网页版"}]}, {"stages": ["资料卡、分组、门派标签"]},
                       {"stages": ["测试", "测试"]}, {"stages": []}):
             with self.assertRaises(checkpoint.CheckpointRejected, msg=delta) as caught:
                 checkpoint.validate(delta, task)
@@ -1610,6 +1610,103 @@ class RecallCardTests(Harness):
         later = {x["title"]: x["started_at"] for x in self.task()["stages"]}
         self.assertEqual(later["开发"], first["开发"], "an existing stage keeps its start")
         self.assertGreater(later["发布"], later["测试"])
+
+
+class PathTests(Harness):
+    """The path on the card: a few periods of work, with a pivot where the direction changed (2026-11-22)."""
+    CARD = {"goal": "制作一个多 agent 协作平台", "status": "核心已完成，正在做界面", "next": "继续做界面", "next_owner": "ai"}
+
+    def stages(self):
+        return [(x["title"], x.get("kind", "stage"), bool(x.get("fixed"))) for x in self.task()["stages"]]
+
+    def card_text(self):
+        with self.store._transaction() as db:
+            return checkpoint.card(db, self.store, self.task()["id"])[0]
+
+    def test_a_pivot_sits_between_two_stages(self):
+        self.turn("开始", "好。", dict(self.CARD, stages=["搭建群聊核心", {"pivot": "转向：改为纯命令行驱动"}, "完成命令行界面"]))
+        self.assertEqual(self.outcomes()[-1], ("applied", []))
+        self.assertEqual(self.stages(), [("搭建群聊核心", "stage", False), ("改为纯命令行驱动", "pivot", False), ("完成命令行界面", "stage", False)])
+        self.assertIn("Stages: 搭建群聊核心 → (pivot: 改为纯命令行驱动) → [完成命令行界面]", self.card_text())
+
+    def test_twelve_stages_fit_and_pivots_are_not_counted(self):
+        names = ["阶段%d" % n for n in range(12)]
+        path = names[:6] + [{"pivot": "换方向"}, {"pivot": "再换方向"}] + names[6:]
+        self.turn("开始", "好。", dict(self.CARD, stages=path))
+        self.assertEqual(self.outcomes()[-1], ("applied", []))
+        self.assertEqual(len(self.task()["stages"]), 14)
+
+    def test_a_stage_the_person_reworded_stays_as_written(self):
+        self.turn("开始", "好。", dict(self.CARD, stages=["搭建核心", "做界面"]))
+        task = self.store.task_edit_stage(self.task()["id"], "搭建核心", new_title="把群聊的核心和所有底层都搭起来")["task"]
+        self.assertEqual(task["stages"][0]["fixed"], True)
+        self.assertIn("<fixed>把群聊的核心和所有底层都搭起来</fixed> → [做界面]", self.card_text())
+        # Left out: rejected. Sent back (even with the tags): kept, though longer than the AI may write.
+        self.turn("继续", "好。", dict(self.CARD, stages=["搭建核心", "做界面", "测试"]))
+        self.assertEqual(self.outcomes()[-1][0], "rejected")
+        self.assertIn("把群聊的核心和所有底层都搭起来", self.outcomes()[-1][1][0])
+        self.turn("继续", "好。", dict(self.CARD, stages=["<fixed>把群聊的核心和所有底层都搭起来</fixed>", "做界面", "测试"]))
+        self.assertEqual(self.outcomes()[-1], ("applied", []))
+        self.assertEqual(self.stages(), [("把群聊的核心和所有底层都搭起来", "stage", True), ("做界面", "stage", False), ("测试", "stage", False)])
+
+    def test_the_person_can_release_and_delete_a_stage(self):
+        self.turn("开始", "好。", dict(self.CARD, stages=["搭建核心", "做界面"]))
+        task_id = self.task()["id"]
+        self.store.task_edit_stage(task_id, "搭建核心", fixed=True)
+        self.assertEqual(self.stages()[0], ("搭建核心", "stage", True))
+        self.store.task_edit_stage(task_id, "搭建核心", fixed=False)
+        self.store.task_edit_stage(task_id, "搭建核心", delete=True)
+        self.assertEqual(self.stages(), [("做界面", "stage", False)])
+        with self.assertRaises(Exception):
+            self.store.task_edit_stage(task_id, "不存在", delete=True)
+
+    def test_merged_stages_start_where_the_first_of_them_did(self):
+        old = [{"title": "甲", "started_at": "t1"}, {"title": "乙", "started_at": "t2"}, {"title": "丙", "started_at": "t3"},
+               {"title": "丁", "started_at": "t4"}]
+        merged = checkpoint.merge_stages(old, [{"title": "前期", "kind": "stage"}, {"title": "丙", "kind": "stage"},
+                                                 {"title": "换方向", "kind": "pivot"}, {"title": "丁", "kind": "stage"},
+                                                 {"title": "新的", "kind": "stage"}], "now")
+        self.assertEqual([(x["title"], x["started_at"]) for x in merged],
+                         [("前期", "t1"), ("丙", "t3"), ("换方向", "t4"), ("丁", "t4"), ("新的", "now")])
+        self.assertEqual(merged[2]["kind"], "pivot")
+
+
+class HistoryTests(Harness):
+    """Settings decide what is kept of each turn's text (2026-11-22)."""
+
+    def stored(self):
+        with self.store._transaction() as db:
+            turns = [tuple(row) for row in db.execute("SELECT prompt,response FROM capture_turns")]
+            events = " ".join(row[0] + row[1] for row in db.execute("SELECT payload_json,raw_json FROM capture_events"))
+        return turns, events, self.task()["nodes"][0]["sources"][0]["excerpt"]
+
+    def test_by_default_only_what_the_person_typed_is_kept(self):
+        self.turn("帮我查一下密钥放在哪", "放在 config 里，值是 SECRET-REPLY")
+        turns, events, excerpt = self.stored()
+        self.assertEqual(turns, [("帮我查一下密钥放在哪", "")])
+        self.assertEqual(excerpt, "用户输入：\n帮我查一下密钥放在哪")
+        self.assertNotIn("SECRET-REPLY", events)
+        self.assertNotIn("帮我查一下", events)  # The processed event keeps identifiers only.
+
+    def test_everything_can_be_kept(self):
+        from settings import update_settings
+        update_settings({"capture": {"history": "all"}}, self.directory)
+        self.turn("帮我查一下", "查到了 REPLY")
+        self.assertEqual(self.stored()[0], [("帮我查一下", "查到了 REPLY")])
+        self.assertIn("REPLY", self.stored()[2])
+
+    def test_nothing_can_be_kept_and_the_task_still_shows(self):
+        from settings import update_settings
+        update_settings({"capture": {"history": "none"}}, self.directory)
+        self.turn("帮我查一下密钥", "查到了 REPLY", {"title": "查密钥", "goal": "查清密钥放在哪", "status": "已查到", "next": "无",
+                                                 "next_owner": "none", "stages": ["查找"]})
+        turns, events, excerpt = self.stored()
+        self.assertEqual((turns, excerpt), ([("", "")], ""))
+        self.assertNotIn("帮我查一下密钥", events)
+        with self.store._transaction() as db:
+            self.assertNotIn("帮我查一下密钥", " ".join(str(v) for row in db.execute("SELECT * FROM capture_threads") for v in tuple(row)))
+            self.assertEqual(db.execute("SELECT visibility FROM capture_threads").fetchone()[0], "visible")
+        self.assertEqual(self.task()["status"], "已查到")  # The card is still kept by the session AI.
 
 
 class DefaultFolderTests(unittest.TestCase):

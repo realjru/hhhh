@@ -1,4 +1,4 @@
-# Build Task Trace and attach it to a GitHub release. Push a tag like v0.7.0 (or run it by hand).
+# Build hhhh and attach it to a GitHub release. Push a tag like v0.7.0 (or run it by hand).
 # The MVP ships macOS only; the Windows/Linux build (cross/) runs only when started by hand with "cross" checked.
 name: Release
 
@@ -30,7 +30,7 @@ jobs:
           path: |
             dist/*.dmg
             dist/*.zip
-            dist/task-trace.rb
+            dist/hhhh.rb
 
   cross:
     if: github.event_name == 'workflow_dispatch' && inputs.cross
@@ -101,6 +101,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
         run: |
-          gh release create "$TAG" out/* --repo "${{ github.repository }}" --title "Task Trace $TAG" \
-            --notes "macOS 14+: download Task-Trace-*.dmg. The app is not signed: the first time, right-click it in Applications and choose Open. See README for details." \
+          gh release create "$TAG" out/* --repo "${{ github.repository }}" --title "hhhh $TAG" \
+            --notes "macOS 14+: download hhhh-*.dmg. The app is not signed: the first time, right-click it in Applications and choose Open. See README for details." \
             $([ "${{ github.ref_type }}" = tag ] || echo --prerelease)

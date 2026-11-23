@@ -60,7 +60,8 @@ class CollectorTests(unittest.TestCase):
         self.assertFalse((self.data / "task-trace.sqlite3").exists())
         events = EventStore(self.data)
         events.process_pending()
-        self.assertEqual(events.list_events()[0]["payload"], payload)
+        # Once processed, the event keeps its identifiers; the text lives with the turn (Settings: history).
+        self.assertEqual(events.list_events()[0]["payload"], {k: v for k, v in payload.items() if k != "prompt"})
 
     def test_repeated_capture_is_idempotent_in_spool(self):
         self.assertFalse(self.collect()["duplicate"])

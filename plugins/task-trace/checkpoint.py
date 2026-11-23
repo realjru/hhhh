@@ -35,7 +35,7 @@ FIELD_LIMITS = {"title": 48, "goal": 160, "status": 160, "next": 140}
 # so about 32 Chinese characters or 64 Latin ones), and a few short stage names.
 LINE_WIDTH = 64
 STAGE_WIDTH = 24
-MAX_STAGES = 6
+MAX_STAGES = 12  # Periods of work; changes of direction between them are not counted.
 TOP_KEYS = {"title", "goal", "status", "next", "next_owner", "topic", "topic_note", "decisions", "work", "trace", "phases",
             "review", "stages"}
 # A full review of goal, status and every decision is required this often (turns), and at
@@ -139,7 +139,11 @@ def card(connection, store, task_id, current_node=None, title_mode="ai"):
         name, name_note = safe(task["title"]), "provisional: give a short name"
     lines = ["Name: %s (%s)" % (name, name_note)]
     fields = (("Goal", "summary"), ("Status", "status"), ("Next", "next_step"))
-    stages = [safe(item.get("title") or "") for item in task.get("stages") or []]
+    def stage_text(item):
+        text = fixed(item.get("title") or "", bool(item.get("fixed")))
+        return "(pivot: %s)" % text if item.get("kind") == "pivot" else text
+
+    stages = [stage_text(item) for item in task.get("stages") or []]
     filled = {field: task.get(field) or "" for _, field in fields}
     wordy = [field for field, text in filled.items() if field not in locks and (width(text) > LINE_WIDTH or _is_list(text))]
     # Cards written under the older, detailed rules are not shown: their wording anchors the rewrite.
@@ -164,6 +168,34 @@ def card(connection, store, task_id, current_node=None, title_mode="ai"):
         # Sandboxed hosts may not show the command's result; report it here.
         lines.append("Your last update was rejected: " + clip("; ".join(json.loads(last["errors_json"] or "[]")), 300))
     return "\n".join(lines), task
+
+
+def merge_stages(old, new, timestamp):
+    """The new path with each entry's start time: a kept name keeps its own; a new name that replaces
+    earlier entries (a merge or a rewording) starts where the first of them did; otherwise it starts now."""
+    index = {(item.get("title") or "").lower(): i for i, item in enumerate(old)}
+    matches = [index.get(item["title"].lower()) for item in new]
+    result, pointer = [], 0
+    for position, item in enumerate(new):
+        entry = {"title": item["title"], "started_at": timestamp}
+        if item["kind"] == "pivot":
+            entry["kind"] = "pivot"
+        match = matches[position]
+        if match is not None:
+            entry["started_at"] = old[match].get("started_at") or timestamp
+            if old[match].get("fixed"):
+                entry["title"], entry["fixed"] = old[match]["title"], True
+            pointer = max(pointer, match + 1)
+        else:
+            later = next((m for m in matches[position + 1:] if m is not None and m >= pointer), None)
+            replaced = old[pointer:later] if later is not None else old[pointer:]
+            if replaced:
+                entry["started_at"] = replaced[0].get("started_at") or timestamp
+                pointer = later if later is not None else len(old)
+            elif later is not None:
+                entry["started_at"] = old[later].get("started_at") or timestamp
+        result.append(entry)
+    return result
 
 
 def brief():
@@ -393,20 +425,50 @@ def validate(delta, task, current_node=None):
                 continue
             plan["fields"][field] = value
     if "stages" in delta:
-        stages = delta["stages"]
-        if not isinstance(stages, list) or not stages or not all(isinstance(x, str) and x.strip() for x in stages):
-            errors.append("stages must be a list of 1-%d stage names, oldest first, the last being the current stage" % MAX_STAGES)
+        shape = ("stages must be a list, oldest first: 1-%d names of periods of work, the last being the current one, "
+                 "with {\"pivot\": \"…\"} between two of them for a change of direction" % MAX_STAGES)
+        raw, items = delta["stages"], []
+        valid = isinstance(raw, list) and bool(raw)
+        for entry in raw if valid else []:
+            kind = "stage"
+            if isinstance(entry, dict) and set(entry) == {"pivot"}:
+                entry, kind = entry["pivot"], "pivot"
+            if not isinstance(entry, str):
+                valid = False
+                break
+            title = re.sub(r"\s+", " ", re.sub(r"</?fixed>", "", entry)).strip()
+            if kind == "pivot":
+                title = re.sub(r"^(转向|pivot)\s*[：:]\s*", "", title, flags=re.I)
+            if not title:
+                valid = False
+                break
+            items.append({"title": title, "kind": kind})
+        if not valid or items[-1]["kind"] != "stage":
+            errors.append(shape)
         else:
-            stages = [re.sub(r"\s+", " ", x).strip() for x in stages]
-            if len(stages) > MAX_STAGES:
-                errors.append("stages has %d items (at most %d): merge earlier stages into broader ones" % (len(stages), MAX_STAGES))
-            elif any(width(x) > STAGE_WIDTH or re.search(r"[；;、,，]", x) for x in stages):
+            kept = [item for item in task.get("stages") or [] if item.get("fixed")]
+            fixed_titles = {item["title"].lower() for item in kept}
+            names = [item["title"].lower() for item in items]
+            position, missing = 0, []
+            for item in kept:  # The person's own wording stays, in the same order.
+                try:
+                    position = names.index(item["title"].lower(), position) + 1
+                except ValueError:
+                    missing.append(item["title"])
+            count = sum(1 for item in items if item["kind"] == "stage")
+            if missing:
+                errors.append("stages: these were written by the user and must be sent unchanged, in the same order: "
+                              + "; ".join(missing))
+            elif count > MAX_STAGES:
+                errors.append("stages has %d periods of work (at most %d): merge earlier ones into broader ones" % (count, MAX_STAGES))
+            elif any((width(item["title"]) > STAGE_WIDTH or re.search(r"[；;、,，]", item["title"]))
+                     and item["title"].lower() not in fixed_titles for item in items):
                 errors.append("each stage is a short name for a whole period of work (at most %d Chinese / %d Latin characters, "
                               "one activity), e.g. \"优化交互设计及 UI\", \"测试\"" % (STAGE_WIDTH // 2, STAGE_WIDTH))
-            elif len({x.lower() for x in stages}) != len(stages):
+            elif len(set(names)) != len(names):
                 errors.append("stages repeats a name")
             else:
-                plan["stages"] = stages
+                plan["stages"] = items
     if "next_owner" in delta:
         if delta["next_owner"] not in ("user", "ai", "none"):
             errors.append("next_owner must be user (the next step waits on the user), ai, or none (the task is finished)")
@@ -840,11 +902,10 @@ def _apply_plan(connection, store, task, plan, timestamp, current_node, title_mo
             updates[field] = value
             changes.setdefault("fields", []).append(field)
     if plan.get("stages") is not None:
-        started = {(item.get("title") or "").lower(): item.get("started_at") for item in task.get("stages") or []}
-        stages = [{"title": title, "started_at": started.get(title.lower()) or timestamp} for title in plan["stages"]]
+        stages = merge_stages(task.get("stages") or [], plan["stages"], timestamp)
         if stages != (task.get("stages") or []):
             updates["stages_json"] = json.dumps(stages, ensure_ascii=False)
-            changes["stages"] = plan["stages"]
+            changes["stages"] = [item["title"] for item in stages]
     updates["ai_suggestions_json"] = json.dumps(suggestions, ensure_ascii=False)
     updates["summarized_at"] = timestamp
     connection.execute("UPDATE tasks SET " + ",".join(k + "=?" for k in updates) + " WHERE id=?",
