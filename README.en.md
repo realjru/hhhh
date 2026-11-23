@@ -15,9 +15,9 @@
 
 [Why](#why) · [Install](#install) · [The card](#switching-back-to-a-task) · [How it works](#how-it-works) · [Your data](#you-have-the-last-word) · [Supported tools](#supported-ai-tools) · [Connecting another tool](#connecting-another-tool) · [FAQ](#faq) · [中文](README.md)
 
-<img src="docs/images/hhhh-en.png" width="420" alt="hhhh window: the open task shows its goal, status, next step and a path with a pivot; below, the other tasks in flight are grouped by tool, each with its status">
+<img src="docs/images/hhhh-en.png" width="420" alt="hhhh window: both pinned tasks are open: one shows only its goal, status and next step, the other also a path with a pivot; below, the other tasks in flight are grouped by tool, each with its status">
 
-<sub>Demo data: six tasks in flight across four AI tools. The open one has run for three weeks and is waiting for your decision; among the others, one needs an approval, one has a new reply, and one is still running.</sub>
+<sub>Demo data: six tasks in flight across four AI tools: building software, making slides, writing a script, asking a question, installing something. Of the two pinned ones, one is two turns old and its card is three lines; the other has run for over three weeks, has a path, and is waiting for your decision.</sub>
 
 </div>
 
@@ -103,18 +103,18 @@ Show or hide the window from the menu bar icon or with <kbd>Control</kbd> + <kbd
 | Working | The AI is working; with subtasks, their number is shown |
 | New reply | The AI replied and you have not looked; the list also says "N new" |
 
-**Then open the card.** It is three lines and a path: the card that is open in the screenshot above.
+**Then open the card.** It is three lines and a path: "Building hhhh" in the screenshot above. A short session of two or three turns has no path, only the three lines, like "Quarterly review deck":
 
 ```text
-◎ An app that shows the weather even offline
-⚑ The main features are done; polishing and testing
-↳ Your call: widget or push notifications first
+◎ A floating window that recalls each AI session in seconds
+⚑ Card updates and the path work; polishing now
+↳ Your call: review the README, then release
 
-●  Design                               1 turn · 11/1
-●  Build offline mode                   3 turns · 11/1
-⑂  Pivot: Switch to system weather              11/8
-●  Connect system weather               2 turns · 11/8
-◉  Polish and test                      4 turns · 11/15
+●  Design the task card             1 turn · 10/30
+●  Connect AI tools                 3 turns · 10/30
+⑂  Pivot: Session AI writes cards           11/6
+●  Rebuild card updates             3 turns · 11/6
+◉  Polish UI and docs               3 turns · 11/16
 ```
 
 <div align="center">
@@ -131,23 +131,25 @@ Show or hide the window from the menu bar icon or with <kbd>Control</kbd> + <kbd
 **Dig deeper only when you need to.** Open a stage to see what you said in each of its turns, and open a turn for the full text; right-click the task to resume the original session in Terminal.
 
 <div align="center">
-<img src="docs/images/hhhh-path-en.png" width="420" alt="The stage Build offline mode, opened: the three prompts of that period with their dates">
+<img src="docs/images/hhhh-path-en.png" width="420" alt="The stage Connect AI tools, opened: the three prompts of that period with their dates">
 </div>
 
 ### An example: one card over three weeks
 
-The "Offline weather app" in the screenshot was written step by step like this. You only talk to the AI; the right column is what changed on the card after the AI submitted an update and it passed the checks:
+"Building hhhh" in the screenshot is the making of this very app, and its card was written step by step like this. You only talk to the AI; the right column is what changed on the card after the AI submitted an update and it passed the checks:
 
 | When | You tell the AI | What changes on the card |
 | --- | --- | --- |
-| Day 1 | Build an offline weather app: show the latest forecast without a network | A new card. Goal: an app that shows the weather even offline. Status: just started; comparing cache options. Next step: pick the cache, **your call**. Path: Design |
-| Day 1 | Go with SQLite | Status: the offline cache works; adding background refresh. The path gains the stage "Build offline mode" |
-| Days 2–3 | Unify the wording; refresh when the app opens instead of in the background | **Nothing.** These are details inside the stage and stay in the conversation |
-| Day 8 | Running our own weather API is too much work; use the system weather service | The path gains "**Pivot**: Switch to system weather" and the new stage "Connect system weather" |
-| Day 15 | Warn when data is older than 6 hours | Status: the main features are done; polishing and testing. The path gains the stage "Polish and test" |
-| Today | Widget or push notifications next? | Next step: your call, widget or push notifications first. The list says "Your call" |
+| Day 1 | I run several AI sessions at once and forget what each was doing when I switch back. Build a small window with one card per session | A new card. Goal: a floating window that recalls each AI session in seconds. Status: just started; deciding what goes on a task card. Next step: agree on what a card shows, **your call**. Path: Design the task card |
+| Day 1 | Only goal, status and next step on the card, nothing else | Status: the card is settled; connecting the AI tools. The path gains the stage "Connect AI tools" |
+| Days 3, 5 | Start with Codex and Claude Code; let the window dock to a screen edge | **Nothing.** These are details inside the stage and stay in the conversation |
+| Day 8 | A second model re-reading the chats is slow and costly. Have the AI in the session write the card itself | The path gains "**Pivot**: Session AI writes cards" and the new stage "Rebuild card updates" |
+| Days 10, 13 | Check what the AI writes; lock whatever I edit by hand | **Nothing** |
+| Day 18 | Add a path that shows how the task got to where it is | Status: card updates and the path work; polishing now. The path gains the stage "Polish UI and docs" |
+| Day 23 | The pivot icon points the wrong way | **Nothing** |
+| Today | Is anything still missing from the README and screenshots? | Next step: your call, review the README, then release. The list says "Your call" |
 
-Ten turns, five card updates, and the goal never changed. Three weeks later you read three lines, glance at the path, and know why the task exists, how far it is and who it waits on.
+Ten turns, five card updates, and the goal never changed. More than three weeks later you read three lines, glance at the path, and know why the task exists, how far it is and who it waits on.
 
 ## How it works
 

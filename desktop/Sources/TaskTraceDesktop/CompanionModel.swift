@@ -936,6 +936,12 @@ final class CompanionModel: ObservableObject {
         do {
             guard let state = try await client.fetchState(ifChangedFrom: force ? nil : lastRevision) else {
                 connected()
+                // An open card whose details were skipped (a selection interrupted the last pass) still needs them.
+                for id in openTaskIDs where details[id] == nil {
+                    let task = try await client.fetchTask(id: id)
+                    guard !Task.isCancelled else { return }
+                    apply(task)
+                }
                 return
             }
             guard !Task.isCancelled, mutationAtStart == mutationGeneration else { return }

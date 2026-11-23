@@ -993,7 +993,7 @@ struct TaskTraceRootView: View {
             Group {
                 if stage.isPivot {
                     // The path runs downwards, so the fork opens downwards too.
-                    Image(systemName: "arrow.triangle.branch").font(.system(size: 9, weight: .semibold)).foregroundStyle(Color.orange)
+                    Image(systemName: "arrow.triangle.branch").font(.system(size: 9, weight: .semibold)).foregroundStyle(Color.secondary.opacity(0.6))
                         .rotationEffect(.degrees(180))
                 } else if finished {
                     Image(systemName: "checkmark.circle.fill").font(.system(size: 9)).foregroundStyle(Color.green)
@@ -1581,6 +1581,8 @@ struct TaskTraceRootView: View {
         else { expandTask(id) }
     }
     private func collapseFilteredTask() {
+        // Before the first list arrives nothing is shown yet; the cards left open last time must stay open.
+        guard !model.tasks.isEmpty else { return }
         let shown = Set(sections.flatMap { $0.tasks.map(\.id) })
         for id in model.openTaskIDs where !shown.contains(id) { model.closeTask(id) }
     }

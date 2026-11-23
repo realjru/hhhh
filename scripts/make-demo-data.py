@@ -22,109 +22,115 @@ sys.path.insert(0, str(PLUGIN))
 # Card updates follow the recall-card rules: the whole card, at the level of the whole task.
 TEXT = {
     "zh": [
-        ("claude-code", "demo-weather", "weather-app", [
-            (30240, "做一个离线天气 App：没网的时候也能看最近的预报", "先比较了两种缓存方案，你倾向哪个？",
-             {"title": "离线天气 App", "goal": "做一个离线也能查看天气的 App", "status": "刚开始，正在比较缓存方案",
-              "next": "选定缓存方案", "next_owner": "user", "stages": ["设计方案"]}),
-            (30200, "先用 SQLite 吧", "已改为 SQLite 缓存，测试通过。",
-             {"goal": "做一个离线也能查看天气的 App", "status": "离线缓存已能用，正在做后台刷新",
-              "next": "接入后台刷新", "next_owner": "ai", "stages": ["设计方案", "开发离线功能"]}),
-            (28800, "界面上统一用词、单位跟随系统", "改好了。", None),
-            (27300, "后台刷新太费电，改成打开 App 时再刷新", "已改为打开时刷新。", None),
-            (20160, "自己维护天气接口太累了，改用系统自带的天气服务", "可以。这样不用自建后端，但要重写数据层。我开始改。",
-             {"goal": "做一个离线也能查看天气的 App", "status": "正在把数据来源换成系统天气服务",
-              "next": "重写数据层", "next_owner": "ai",
-              "stages": ["设计方案", "开发离线功能", {"pivot": "改用系统天气服务"}, "接入系统天气服务"]}),
-            (20000, "旧的接口代码删掉", "已删除，测试通过。", None),
-            (10080, "数据超过 6 小时就提醒用户可能过期", "加好了，离线测试通过。",
-             {"goal": "做一个离线也能查看天气的 App", "status": "主体功能已完成，正在打磨界面和测试",
-              "next": "根据测试结果打磨细节", "next_owner": "ai",
-              "stages": ["设计方案", "开发离线功能", {"pivot": "改用系统天气服务"}, "接入系统天气服务", "打磨界面和测试"]}),
-            (1500, "深色模式下图标看不清", "换了一套深色图标。", None),
-            (180, "把全部测试再跑一遍", "全部通过。", None),
-            (42, "下一步先做小组件还是推送？", "两个都可以：小组件更直观，推送要先申请权限。你来定。",
-             {"goal": "做一个离线也能查看天气的 App", "status": "主体功能已完成，正在打磨界面和测试",
-              "next": "等你决定先做小组件还是推送", "next_owner": "user",
-              "stages": ["设计方案", "开发离线功能", {"pivot": "改用系统天气服务"}, "接入系统天气服务", "打磨界面和测试"]}),
+        ("claude-code", "demo-hhhh", "hhhh", [
+            (34560, "同时开好几个 AI 会话，切回来老是忘了它在干嘛。做个小窗口，每个会话一张卡片", "可以。卡片上放哪几项？我列了几种方案。",
+             {"title": "开发 hhhh", "goal": "做一个浮窗，切回 AI 会话时几秒想起它在干什么", "status": "刚开始，正在设计任务卡的内容",
+              "next": "确认卡片上放哪几项", "next_owner": "user", "stages": ["设计任务卡"]}),
+            (34500, "卡片只放背景、现状、下一步，别的都不要", "好，按这三项来，开始接入 AI 工具。",
+             {"goal": "做一个浮窗，切回 AI 会话时几秒想起它在干什么", "status": "卡片内容已确定，正在接入各家 AI 工具",
+              "next": "接入主要的 AI 工具", "next_owner": "ai", "stages": ["设计任务卡", "接入各家 AI 工具"]}),
+            (31680, "先接 Codex 和 Claude Code", "两个都接好了。", None),
+            (28800, "窗口能贴在屏幕边上，鼠标碰到再滑出来", "已支持贴边隐藏。", None),
+            (24480, "另起一个模型读聊天记录又慢又费钱，改成让会话里的 AI 自己写卡片", "同意。这样要重做更新流程：把卡片交给 AI，再校验它交回来的内容。",
+             {"goal": "做一个浮窗，切回 AI 会话时几秒想起它在干什么", "status": "已接入主要工具，正在重做卡片的更新流程",
+              "next": "让会话里的 AI 提交卡片更新", "next_owner": "ai",
+              "stages": ["设计任务卡", "接入各家 AI 工具", {"pivot": "改由会话里的 AI 写卡片"}, "重做卡片更新流程"]}),
+            (21600, "AI 写的内容要有校验，太长或写成流水账就退回", "已加校验，不合格会退回并说明原因。", None),
+            (17280, "我手改过的内容锁住，AI 不许再动", "已支持锁定。", None),
+            (10080, "加一条路径，能看出任务是怎么走到今天的", "路径加好了，阶段可以展开看当时的提问。",
+             {"goal": "做一个浮窗，切回 AI 会话时几秒想起它在干什么", "status": "卡片更新和路径已完成，正在打磨界面和文档",
+              "next": "打磨界面细节并补齐文档", "next_owner": "ai",
+              "stages": ["设计任务卡", "接入各家 AI 工具", {"pivot": "改由会话里的 AI 写卡片"}, "重做卡片更新流程", "打磨界面和文档"]}),
+            (2880, "转向的图标方向反了，路径是从上到下的", "已改为朝下。", None),
+            (42, "README 和截图你看还缺什么？", "内容齐了。你确认一遍，没问题就可以发布。",
+             {"goal": "做一个浮窗，切回 AI 会话时几秒想起它在干什么", "status": "卡片更新和路径已完成，正在打磨界面和文档",
+              "next": "等你确认 README 和截图后发布", "next_owner": "user",
+              "stages": ["设计任务卡", "接入各家 AI 工具", {"pivot": "改由会话里的 AI 写卡片"}, "重做卡片更新流程", "打磨界面和文档"]}),
+        ]),
+        ("codex", "demo-ppt", "q3-review", [
+            (120, "帮我做一份给管理层的季度业务复盘 PPT，数据在这个文件夹里", "大纲列好了：业绩、亮点、问题、下季度计划。先做数据页。",
+             {"title": "季度复盘 PPT", "goal": "做一份给管理层看的季度业务复盘 PPT", "status": "大纲已确定，正在做数据页",
+              "next": "做完业绩和亮点的数据页", "next_owner": "ai", "stages": ["定大纲"]}),
+            (50, "图表统一用公司模板的配色，每页只讲一个结论", "已按模板重排，数据页完成，正在写结论页。",
+             {"goal": "做一份给管理层看的季度业务复盘 PPT", "status": "大纲和数据页已完成，正在做结论页",
+              "next": "补上问题和下季度计划的结论页", "next_owner": "ai", "stages": ["定大纲", "制作页面"]}),
+        ]),
+        ("gemini-cli", "demo-script", "science-video", [
+            (14, "写一个三分钟的科普短视频脚本，讲清楚为什么回程总觉得比去程快", "初稿写好了。开头我给了两个版本，你选一个。",
+             {"title": "回程效应科普脚本", "goal": "写一个讲清回程效应的科普短视频脚本", "status": "初稿已完成，开头有两个版本待选",
+              "next": "等你选定开头的版本", "next_owner": "user", "stages": ["写初稿"]}),
+        ]),
+        ("claude-code", "demo-vector", "notes", [
+            (95, "我要给笔记做语义搜索，几种主流向量数据库该怎么选？", "按你的数据量，用嵌入式的就够了。对比和理由如下。",
+             {"title": "向量数据库怎么选", "goal": "弄清给笔记做语义搜索该用哪种向量数据库", "status": "已对比主要选项并给出建议",
+              "next": "需要时再补充性能数据", "next_owner": "ai", "stages": ["对比选型"]}),
+        ]),
+        ("qwen-code", "demo-rsshub", "rsshub", [
+            (6, "在这台 Mac 上装一个本地的 RSSHub，开机自动启动", None,
+             {"title": "安装本地 RSSHub", "goal": "在本机装好 RSSHub 并让它开机自启", "status": "依赖已装好，正在配置开机自启",
+              "next": "写入自启配置并验证", "next_owner": "ai", "stages": ["安装"]}),
         ]),
         ("codex", "demo-blog", "blog", [
-            (30, "把博客从 Hexo 迁到 Astro", "迁移脚本写好了，正在转换文章…",
-             {"title": "博客迁移", "goal": "把博客迁到 Astro，旧链接不失效", "status": "迁移脚本已完成，正在转换文章",
-              "next": "检查旧链接跳转", "next_owner": "ai", "stages": ["迁移文章"]}),
-            (2, "继续，顺便把旧链接做重定向", None, None),
-        ]),
-        ("claude-code", "demo-login", "api-server", [
-            (12, "登录 30 秒就超时，查一下", "原因是令牌刷新用错了时钟，已修复并加了测试。",
-             {"title": "修复登录超时", "goal": "让登录状态按设定的时间保持", "status": "已找到原因并修复，测试通过",
-              "next": "在测试环境验证", "next_owner": "user", "stages": ["排查", "修复"]}),
-        ]),
-        ("gemini-cli", "demo-docs", "api-docs", [
-            (95, "把 API 文档按模块整理一下", "已按模块整理完成，并补了示例。",
-             {"title": "整理 API 文档", "goal": "让 API 文档按模块组织、每个接口有示例", "status": "主要模块已整理完成",
-              "next": "补错误码说明", "next_owner": "ai", "stages": ["整理文档"]}),
-        ]),
-        ("qwen-code", "demo-csv", "reports", [
-            (6, "导出功能加上 CSV 格式", None,
-             {"title": "报表导出 CSV", "goal": "让报表可以导出为 CSV", "status": "导出已实现，正在运行测试",
-              "next": "测试通过后交付", "next_owner": "ai", "stages": ["开发导出"]}),
-        ]),
-        ("codex", "demo-react", "web", [
-            (2900, "依赖升级到 React 19", "已升级并修复废弃接口，全部测试通过。",
-             {"title": "升级 React 19", "goal": "把项目升级到 React 19，功能不变", "status": "升级已完成，测试全部通过",
-              "next": "上线后观察一周", "next_owner": "ai", "stages": ["升级依赖"]}),
+            (2900, "给博客换一个更简洁的主题，文章链接不能变", "已换好主题，旧链接全部可用。",
+             {"title": "博客换主题", "goal": "给博客换一个简洁的主题，文章链接不变", "status": "主题已换好，旧链接全部可用",
+              "next": "上线后留意排版问题", "next_owner": "ai", "stages": ["更换主题"]}),
         ]),
     ],
     "en": [
-        ("claude-code", "demo-weather", "weather-app", [
-            (30240, "Build an offline weather app: show the latest forecast without a network", "Compared two caches. Which do you prefer?",
-             {"title": "Offline weather app", "goal": "An app that shows the weather even offline", "status": "Just started; comparing cache options",
-              "next": "Pick the cache", "next_owner": "user", "stages": ["Design"]}),
-            (30200, "Go with SQLite", "Switched to an SQLite cache; tests pass.",
-             {"goal": "An app that shows the weather even offline", "status": "The offline cache works; adding background refresh",
-              "next": "Add background refresh", "next_owner": "ai", "stages": ["Design", "Build offline mode"]}),
-            (28800, "Unify the wording and follow the system units", "Done.", None),
-            (27300, "Background refresh drains the battery; refresh when the app opens instead", "Now refreshes on open.", None),
-            (20160, "Running our own weather API is too much work; use the system weather service", "Sure. No backend to run, but the data layer needs a rewrite. Starting now.",
-             {"goal": "An app that shows the weather even offline", "status": "Moving the data source to the system weather service",
-              "next": "Rewrite the data layer", "next_owner": "ai",
-              "stages": ["Design", "Build offline mode", {"pivot": "Switch to system weather"}, "Connect system weather"]}),
-            (20000, "Delete the old API code", "Deleted; tests pass.", None),
-            (10080, "Warn when data is older than 6 hours", "Added; offline tests pass.",
-             {"goal": "An app that shows the weather even offline", "status": "The main features are done; polishing and testing",
-              "next": "Polish details after testing", "next_owner": "ai",
-              "stages": ["Design", "Build offline mode", {"pivot": "Switch to system weather"}, "Connect system weather", "Polish and test"]}),
-            (1500, "The icons are hard to see in dark mode", "Switched to a dark icon set.", None),
-            (180, "Run the whole test suite again", "All passing.", None),
-            (42, "Widget or push notifications next?", "Either works: a widget is more visible, push needs permission first. Your call.",
-             {"goal": "An app that shows the weather even offline", "status": "The main features are done; polishing and testing",
-              "next": "Your call: widget or push notifications first", "next_owner": "user",
-              "stages": ["Design", "Build offline mode", {"pivot": "Switch to system weather"}, "Connect system weather", "Polish and test"]}),
+        ("claude-code", "demo-hhhh", "hhhh", [
+            (34560, "I run several AI sessions at once and forget what each was doing when I switch back. Build a small window with one card per session",
+             "Sure. What goes on a card? Here are a few options.",
+             {"title": "Building hhhh", "goal": "A floating window that recalls each AI session in seconds", "status": "Just started; deciding what goes on a task card",
+              "next": "Agree on what a card shows", "next_owner": "user", "stages": ["Design the task card"]}),
+            (34500, "Only goal, status and next step on the card, nothing else", "OK, those three. Connecting the AI tools next.",
+             {"goal": "A floating window that recalls each AI session in seconds", "status": "The card is settled; connecting the AI tools",
+              "next": "Connect the main AI tools", "next_owner": "ai", "stages": ["Design the task card", "Connect AI tools"]}),
+            (31680, "Start with Codex and Claude Code", "Both are connected.", None),
+            (28800, "Let the window dock to a screen edge and slide out when the pointer touches it", "Edge docking works.", None),
+            (24480, "A second model re-reading the chats is slow and costly. Have the AI in the session write the card itself",
+             "Agreed. The update flow has to be rebuilt: hand the AI the card, then check what it sends back.",
+             {"goal": "A floating window that recalls each AI session in seconds", "status": "The main tools are connected; rebuilding card updates",
+              "next": "Have the session AI submit card updates", "next_owner": "ai",
+              "stages": ["Design the task card", "Connect AI tools", {"pivot": "Session AI writes cards"}, "Rebuild card updates"]}),
+            (21600, "Check what the AI writes: send it back if it is too long or reads like a log", "Checks added; a rejected update comes back with the reason.", None),
+            (17280, "Lock whatever I edit by hand so the AI leaves it alone", "Locking works.", None),
+            (10080, "Add a path that shows how the task got to where it is", "The path is in; a stage opens to the prompts of that period.",
+             {"goal": "A floating window that recalls each AI session in seconds", "status": "Card updates and the path work; polishing now",
+              "next": "Polish the UI and finish the docs", "next_owner": "ai",
+              "stages": ["Design the task card", "Connect AI tools", {"pivot": "Session AI writes cards"}, "Rebuild card updates", "Polish UI and docs"]}),
+            (2880, "The pivot icon points the wrong way; the path runs top to bottom", "It opens downwards now.", None),
+            (42, "Is anything still missing from the README and screenshots?", "It is all there. Look it over; if it is fine, we can release.",
+             {"goal": "A floating window that recalls each AI session in seconds", "status": "Card updates and the path work; polishing now",
+              "next": "Your call: review the README, then release", "next_owner": "user",
+              "stages": ["Design the task card", "Connect AI tools", {"pivot": "Session AI writes cards"}, "Rebuild card updates", "Polish UI and docs"]}),
+        ]),
+        ("codex", "demo-ppt", "q3-review", [
+            (120, "Make a quarterly business review deck for management; the data is in this folder", "Outline: results, highlights, problems, next quarter. Starting with the data slides.",
+             {"title": "Quarterly review deck", "goal": "A quarterly business review deck for management", "status": "The outline is set; building the data slides",
+              "next": "Finish the results and highlights slides", "next_owner": "ai", "stages": ["Outline"]}),
+            (50, "Use the company template colors for charts, and one conclusion per slide", "Relaid on the template. Data slides are done; writing the conclusions.",
+             {"goal": "A quarterly business review deck for management", "status": "Outline and data slides are done; writing conclusions",
+              "next": "Add the problems and next-quarter slides", "next_owner": "ai", "stages": ["Outline", "Build slides"]}),
+        ]),
+        ("gemini-cli", "demo-script", "science-video", [
+            (14, "Write a three-minute explainer video script on why the trip back always feels shorter", "The draft is done. There are two openings; pick one.",
+             {"title": "Return-trip effect script", "goal": "An explainer video script on the return-trip effect", "status": "The draft is done; two openings to choose from",
+              "next": "Your call: pick the opening", "next_owner": "user", "stages": ["Write the draft"]}),
+        ]),
+        ("claude-code", "demo-vector", "notes", [
+            (95, "I want semantic search over my notes. How do I choose among the main vector databases?", "At your size an embedded one is enough. Comparison and reasons below.",
+             {"title": "Choosing a vector database", "goal": "Work out which vector database suits note search", "status": "The main options are compared, with a recommendation",
+              "next": "Add performance numbers if needed", "next_owner": "ai", "stages": ["Compare options"]}),
+        ]),
+        ("qwen-code", "demo-rsshub", "rsshub", [
+            (6, "Install a local RSSHub on this Mac and start it at login", None,
+             {"title": "Install local RSSHub", "goal": "RSSHub installed on this Mac, starting at login", "status": "Dependencies are installed; setting up start at login",
+              "next": "Write the login item and verify", "next_owner": "ai", "stages": ["Install"]}),
         ]),
         ("codex", "demo-blog", "blog", [
-            (30, "Move the blog from Hexo to Astro", "The migration script is ready; converting posts…",
-             {"title": "Blog migration", "goal": "Move the blog to Astro without breaking old links", "status": "The script is done; converting posts",
-              "next": "Check redirects for old links", "next_owner": "ai", "stages": ["Move posts"]}),
-            (2, "Go on, and redirect the old links", None, None),
-        ]),
-        ("claude-code", "demo-login", "api-server", [
-            (12, "Login times out after 30 seconds, please look", "Found the cause and fixed it, with a test.",
-             {"title": "Login timeout fix", "goal": "Keep users signed in for the configured time", "status": "Cause found and fixed; tests pass",
-              "next": "Verify on staging", "next_owner": "user", "stages": ["Investigate", "Fix"]}),
-        ]),
-        ("gemini-cli", "demo-docs", "api-docs", [
-            (95, "Organize the API docs by module", "Grouped by module, with examples.",
-             {"title": "API docs cleanup", "goal": "API docs grouped by module, each endpoint with an example", "status": "The main modules are done",
-              "next": "Document error codes", "next_owner": "ai", "stages": ["Reorganize docs"]}),
-        ]),
-        ("qwen-code", "demo-csv", "reports", [
-            (6, "Add CSV to the report export", None,
-             {"title": "Report CSV export", "goal": "Reports can be exported as CSV", "status": "Export is written; running tests",
-              "next": "Hand over once tests pass", "next_owner": "ai", "stages": ["Build export"]}),
-        ]),
-        ("codex", "demo-react", "web", [
-            (2900, "Upgrade to React 19", "Upgraded and fixed deprecated APIs; all tests pass.",
-             {"title": "React 19 upgrade", "goal": "Upgrade to React 19 with no behavior change", "status": "Upgrade done; all tests pass",
-              "next": "Watch it for a week after release", "next_owner": "ai", "stages": ["Upgrade"]}),
+            (2900, "Give the blog a cleaner theme without changing post links", "The theme is switched; every old link works.",
+             {"title": "New blog theme", "goal": "A cleaner blog theme with post links unchanged", "status": "The theme is switched; old links all work",
+              "next": "Watch for layout problems after release", "next_owner": "ai", "stages": ["Switch theme"]}),
         ]),
     ],
 }
@@ -184,14 +190,16 @@ def main():
             if reply is not None:
                 send(harness, session, project, "Stop", minutes_ago - 1, prompt_id=prompt_id, last_assistant_message=reply)
 
-    store.task_pin(task_of("demo-weather"), True)
-    send("qwen-code", "demo-csv", "reports", "PermissionRequest", 5, prompt_id="demo-csv-p1",
-         tool_name="Bash", tool_input={"command": "npm test -- export"})
+    # Two pinned tasks: a long one with a path, and a short one that has none yet.
+    for session in ("demo-hhhh", "demo-ppt"):
+        store.task_pin(task_of(session), True)
+    send("qwen-code", "demo-rsshub", "rsshub", "PermissionRequest", 5, prompt_id="demo-rsshub-p1",
+         tool_name="Bash", tool_input={"command": "launchctl load ~/Library/LaunchAgents/rsshub.plist"})
     # Codex sessions without a session file count as host-internal and are hidden; these are real tasks.
-    for session in ("demo-blog", "demo-react"):
+    for session in ("demo-ppt", "demo-blog"):
         store.task_set_visibility(task_of(session), "shown")
-    # Earlier work has been read; the login fix has a new reply waiting.
-    for session in ("demo-weather", "demo-blog", "demo-docs", "demo-csv", "demo-react"):
+    # Earlier work has been read; the video script has a new reply waiting.
+    for session in ("demo-hhhh", "demo-ppt", "demo-vector", "demo-rsshub", "demo-blog"):
         task_id = task_of(session)
         sources = [s["id"] for n in store.task_get(task_id)["task"]["nodes"] for s in n["sources"]]
         store.task_mark_read(task_id, sources)
