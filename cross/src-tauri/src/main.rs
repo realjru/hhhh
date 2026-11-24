@@ -123,6 +123,26 @@ fn stop(pid: i64) {
     }
 }
 
+/// An AppImage's launcher points PYTHONHOME, LD_LIBRARY_PATH and the like into the image, for the window's
+/// sake. Programs we start are not part of the image: with those set, the bundled Python cannot find its
+/// own standard library, and the user's programs would load the image's libraries.
+fn outside_app_image(command: &mut Command) {
+    command.env_remove("PYTHONHOME").env_remove("PYTHONPATH");
+    let Some(image) = std::env::var_os("APPDIR").map(PathBuf::from) else { return };
+    for name in [
+        "LD_LIBRARY_PATH", "PATH", "XDG_DATA_DIRS", "PERLLIB", "QT_PLUGIN_PATH", "GSETTINGS_SCHEMA_DIR",
+        "GST_PLUGIN_SYSTEM_PATH", "GST_PLUGIN_SYSTEM_PATH_1_0", "GTK_PATH", "GTK_EXE_PREFIX", "GTK_DATA_PREFIX",
+        "GTK_IM_MODULE_FILE", "GDK_PIXBUF_MODULE_FILE", "GIO_EXTRA_MODULES",
+    ] {
+        let Some(value) = std::env::var_os(name) else { continue };
+        let kept: Vec<PathBuf> = std::env::split_paths(&value).filter(|p| !p.as_os_str().is_empty() && !p.starts_with(&image)).collect();
+        match std::env::join_paths(kept) {
+            Ok(joined) if !joined.is_empty() => command.env(name, joined),
+            _ => command.env_remove(name),
+        };
+    }
+}
+
 fn start_service(resources: &Path, data: &Path) -> Option<Child> {
     let build = fs::read_to_string(resources.join("companion").join("BUILD")).unwrap_or_default().trim().to_string();
     if let Some(found) = health() {
@@ -146,6 +166,7 @@ fn start_service(resources: &Path, data: &Path) -> Option<Child> {
         .env("TASK_TRACE_PYTHON", &python)
         .env("TASK_TRACE_HOOK_LAUNCHER", data.join("runtime").join(exe("tasktrace-hook")))
         .stdin(Stdio::null());
+    outside_app_image(&mut command);
     if let Some(log) = log {
         if let Ok(copy) = log.try_clone() {
             command.stdout(copy);
@@ -188,7 +209,10 @@ fn api(method: String, path: String, body: Option<Value>) -> Result<Value, Strin
 #[tauri::command]
 fn open_path(path: String) -> Result<(), String> {
     let program = if cfg!(windows) { "explorer" } else { "xdg-open" };
-    Command::new(program).arg(path).spawn().map(|_| ()).map_err(|e| e.to_string())
+    let mut command = Command::new(program);
+    command.arg(path);
+    outside_app_image(&mut command);
+    command.spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
 /// Two dots joined by a curve — a trace; dashed while task card updates are off.
