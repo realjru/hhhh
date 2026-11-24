@@ -6,7 +6,7 @@
 
 **H**ooks-based **H**uman **H**arness **H**UD
 
-**Running several Claude Code or Codex sessions at once? Switch back to any of them and know where it stands in seconds.**
+**When several Claude Code or Codex sessions are running at once, switch back to any of them and know where it stands in seconds.**
 
 <a href="https://github.com/realjru/task-trace/releases/latest"><img src="https://img.shields.io/github/v/release/realjru/task-trace?style=flat-square&label=download" alt="Download the latest release"></a>
 <img src="https://img.shields.io/badge/macOS-14%2B-111111?style=flat-square&logo=apple" alt="macOS 14+">
@@ -21,15 +21,11 @@
 
 ## What it solves
 
-Once AI does the work, you tend to run several things at once: one session writes code, one builds a slide deck, one drafts an article. While the AI is busy you look elsewhere, and when you switch back you first scroll the chat to remember:
+With AI doing the work, you tend to have several sessions open at once: one writing code, one building a slide deck, one drafting an article. While the AI is busy you look elsewhere, and when you switch back you have to scroll the chat to remember what the session is for, how far it got, and whether it is waiting for you.
 
-- What is this session for?
-- How far along is it?
-- Is it waiting for me, or still running?
+hhhh is a small window docked to the edge of your screen, with one card per session that says those three things. The AI in that session keeps its own card up to date; you take no notes.
 
-hhhh is a small window docked to the edge of your screen that keeps those answers on one card per session. The AI in that session updates its own card; you take no notes.
-
-The cost: it adds hooks to your AI tools' config (backed up first; one click in Settings removes them); each message carries 200–300 extra tokens, and the first turn of a new session about a thousand more; now and then the AI runs one extra command, and some tools ask you to allow it once.
+The cost: it adds hooks to your AI tools' config (backed up first, removable in one click), and each message carries 200–300 extra tokens. Details are in the [FAQ](#faq).
 
 ## One card
 
@@ -98,10 +94,10 @@ flowchart LR
 
 Hooks are extension points built into each AI tool: when you send a message and when the AI finishes a reply, the tool runs an hhhh command.
 
-- **No second model.** The AI doing the work writes the card as it goes; hhhh itself calls no model.
-- **No running log.** The AI updates the card only when the direction, overall progress or next step changes; text that is too long or written as a list is sent back by hhhh to be rewritten.
-- **Data stays on your Mac.** hhhh makes no network requests. The card travels only with your message to the AI tool you are using, nowhere else.
-- **Never in the way.** When hhhh is closed or uninstalled, the hooks let everything through.
+- The AI doing the work writes the card as it goes; hhhh itself calls no model.
+- The AI updates the card only when the direction, overall progress or next step changes; hhhh sends back text that is too long or written as a list.
+- Data stays on your computer, and hhhh makes no network requests. The card travels only with your message to the AI tool you are using.
+- When hhhh is closed or uninstalled, the hooks let everything through, so your AI tools are unaffected.
 
 ## Supported AI tools
 
@@ -150,11 +146,11 @@ Please connect yourself (this AI tool) to hhhh, a task log running on this Mac. 
 5. Back up every file before changing it, change nothing unrelated, and show me the diff. Then test it: echo '{"session_id":"hhhh-test","cwd":"'"$PWD"'"}' | /usr/bin/python3 "$HOME/Library/Application Support/TaskTrace/runtime/task-trace/collector.py" --harness my-tool --format claude-code --event SessionStart  — it should print {}.
 ```
 
-`TaskTrace` in the paths is hhhh's former name. These are the macOS paths; on Linux, use the text the app generates.
+`TaskTrace` in the paths is hhhh's former name.
 
 </details>
 
-The same text can be generated and copied in hhhh under Settings → AI tools → Add another tool…. Once set up, start a new session in that tool and it appears in the list.
+hhhh can also generate this text under Settings → AI tools → Add another tool…; on Linux the paths differ, so use the generated one. Once set up, start a new session in that tool and it appears in the list.
 
 ## FAQ
 
@@ -177,7 +173,7 @@ Each message carries one card, usually 200–300 tokens; when the task moves on,
 <details>
 <summary><b>Does it keep my conversations?</b></summary>
 
-By default only your own prompts are kept, on your Mac, so you can look back at them in the path. Settings → History can keep the AI's replies too, or nothing at all. Data lives in `~/Library/Application Support/TaskTrace` (TaskTrace is hhhh's former name), or `~/.local/share/tasktrace` on Linux.
+By default only your own prompts are kept, on your computer, so you can look back at them in the path. Settings → History can keep the AI's replies too, or nothing at all. Data lives in `~/Library/Application Support/TaskTrace` (TaskTrace is hhhh's former name), or `~/.local/share/tasktrace` on Linux.
 
 </details>
 

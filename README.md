@@ -6,7 +6,7 @@
 
 **H**ooks-based **H**uman **H**arness **H**UD
 
-**同时开着好几个 Claude Code、Codex 会话？切回任何一个，几秒钟就能想起它在干什么。**
+**同时开着好几个 Claude Code、Codex 会话时，切回任何一个，几秒钟就能想起它在干什么。**
 
 <a href="https://github.com/realjru/task-trace/releases/latest"><img src="https://img.shields.io/github/v/release/realjru/task-trace?style=flat-square&label=%E4%B8%8B%E8%BD%BD" alt="下载最新版"></a>
 <img src="https://img.shields.io/badge/macOS-14%2B-111111?style=flat-square&logo=apple" alt="macOS 14+">
@@ -21,15 +21,11 @@
 
 ## 它解决什么
 
-让 AI 干活以后，人常常同时推进好几件事：一个会话在写代码，一个在做 PPT，还有一个在写文章。AI 忙的时候你去看别的，等切回来，得先翻聊天记录回忆：
+用 AI 干活，常常同时开着好几个会话：一个在写代码，一个在做 PPT，一个在写文章。AI 忙的时候你去看别的，等切回来，得先翻聊天记录才想得起这个会话是干什么的、做到哪了、是不是在等你。
 
-- 这个会话是为了做什么？
-- 做到哪了？
-- 是在等我，还是还在跑？
+hhhh 是一个贴在屏幕边上的小窗口，每个会话一张卡片，写着这三件事。卡片由那个会话里的 AI 自己更新，你不用记笔记。
 
-hhhh 是一个贴在屏幕边上的小窗口，把这些答案写在每个会话的一张卡片上。卡片由那个会话里的 AI 自己更新，你不用记笔记。
-
-代价：它要往你的 AI 工具配置里加 hooks（改前备份，在设置里可以一键移除）；每条消息多带两三百 token，新会话第一轮多一千多；AI 偶尔多运行一条命令，有的工具会问你授权一次。
+代价：要往你的 AI 工具配置里加 hooks（改前备份，可以一键移除），每条消息多带两三百 token。细节见[常见问题](#常见问题)。
 
 ## 一张卡片
 
@@ -98,10 +94,10 @@ flowchart LR
 
 hooks 是各个 AI 工具自带的扩展点：你发消息、AI 回复完成时，工具会运行 hhhh 的一条命令。
 
-- **不另起模型。** 卡片由正在干活的那个 AI 顺手写，hhhh 自己不调用任何模型。
-- **不写流水账。** AI 只在大方向、整体进度或下一步变了时才更新；太长、写成清单的内容会被 hhhh 退回重写。
-- **数据存在本机。** hhhh 不联网。卡片只随你的消息发给你正在用的那个 AI 工具，不发往别处。
-- **不影响工具。** hhhh 没开或已卸载时，hooks 直接放行。
+- 卡片由正在干活的那个 AI 顺手写，hhhh 自己不调用任何模型。
+- AI 只在大方向、整体进度或下一步变了时才更新卡片；太长或写成清单的内容，hhhh 会退回让它重写。
+- 数据存在本机，hhhh 不联网。卡片只随你的消息发给你正在用的那个 AI 工具。
+- hhhh 没开或已卸载时，hooks 直接放行，不影响 AI 工具。
 
 ## 支持的 AI 工具
 
@@ -150,11 +146,11 @@ Please connect yourself (this AI tool) to hhhh, a task log running on this Mac. 
 5. Back up every file before changing it, change nothing unrelated, and show me the diff. Then test it: echo '{"session_id":"hhhh-test","cwd":"'"$PWD"'"}' | /usr/bin/python3 "$HOME/Library/Application Support/TaskTrace/runtime/task-trace/collector.py" --harness my-tool --format claude-code --event SessionStart  — it should print {}.
 ```
 
-路径里的 `TaskTrace` 是 hhhh 的旧名。这段是 macOS 的路径；Linux 上请用应用里生成的那段。
+路径里的 `TaskTrace` 是 hhhh 的旧名。
 
 </details>
 
-同一段话也能在 hhhh 的「设置 → AI 工具 → 添加其他工具…」里生成并复制。配好后在那个工具里新开一个会话，它就会出现在列表里。
+这段话也可以在 hhhh 的「设置 → AI 工具 → 添加其他工具…」里生成；Linux 上路径不同，请用那里生成的。配好后在那个工具里新开一个会话，它就会出现在列表里。
 
 ## 常见问题
 
