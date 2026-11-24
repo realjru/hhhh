@@ -95,6 +95,9 @@ jobs:
       - name: Checksums
         working-directory: out
         run: |
+          # The Linux artifact keeps its appimage/ and deb/ folders; a release takes files only.
+          find . -mindepth 2 -type f -exec mv -t . {} +
+          find . -mindepth 1 -type d -empty -delete
           rm -f SHA256SUMS
           find . -type f ! -name '*.rb' -printf '%P\n' | sort | xargs -d '\n' sha256sum > ../SHA256SUMS
           mv ../SHA256SUMS SHA256SUMS && cat SHA256SUMS
