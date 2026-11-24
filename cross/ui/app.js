@@ -1,4 +1,4 @@
-// Task Trace for Windows and Linux: the same features as the macOS app, on the same local API.
+// hhhh for Windows and Linux: the same features as the macOS app, on the same local API.
 "use strict";
 
 const T = window.__TAURI__;
@@ -39,17 +39,21 @@ const HARNESS = {
 const hName = (h) => (HARNESS[h] || [h || L("其他", "Other")])[0];
 const chip = (h) => { const [n, s, c] = HARNESS[h] || [h, (h || "?").slice(0, 2).toUpperCase(), "#8e8e93"];
   return `<span class="chip" style="color:${c};background:${c}22" data-tip="${esc(n)}">${esc(s)}</span>`; };
-const KIND = { decision: "#d9822b", milestone: "#2e9d4f", pivot: "#8a52d6", issue: "#d64545", progress: "#8e8e93" };
+const KIND_UNUSED = { decision: "#d9822b", milestone: "#2e9d4f", pivot: "#8a52d6", issue: "#d64545", progress: "#8e8e93" };
 const kindName = (k) => ({ decision: L("决定", "Decision"), milestone: L("里程碑", "Milestone"), pivot: L("转向", "Pivot"),
   issue: L("问题或返工", "Issue or rework") }[k] || L("进展", "Progress"));
 const date = (v) => new Date(v || 0);
 function relative(v) {
-  const s = (Date.now() - date(v)) / 1000;
+  const d = date(v), s = (Date.now() - d) / 1000, now = new Date();
   if (s < 60) return L("刚刚", "now");
-  if (s < 3600) return L(`${Math.floor(s / 60)} 分钟前`, `${Math.floor(s / 60)}m ago`);
-  if (s < 86400) return L(`${Math.floor(s / 3600)} 小时前`, `${Math.floor(s / 3600)}h ago`);
-  return L(`${Math.floor(s / 86400)} 天前`, `${Math.floor(s / 86400)}d ago`);
+  if (s < 3600) return L(`${Math.floor(s / 60)} 分钟前`, `${Math.floor(s / 60)} min ago`);
+  const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+  if (days === 0) return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  if (days === 1) return L("昨天", "Yesterday");
+  if (days < 7) return L("周" + "日一二三四五六"[d.getDay()], ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()]);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
 }
+const day = (v) => { const d = date(v); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const short = (v) => { const d = date(v); return `${d.getMonth() + 1}-${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const activity = (t) => t.last_event_at || t.updated_at;
 const copy = async (text, mark) => { await navigator.clipboard.writeText(text); S.copied = mark; render(); };
@@ -105,7 +109,7 @@ function renderHeader() {
   const tools = [...new Set((S.state?.tasks || []).map((t) => t.harness).filter(Boolean))];
   $("#header").innerHTML = `
     ${S.searching ? `<input id="search" placeholder="${L("搜索任务", "Search tasks")}" value="${esc(S.search)}">`
-                  : `<h1>Task Trace</h1><span class="grow"></span>`}
+                  : `<h1>hhhh</h1><span class="grow"></span>`}
     <button class="icon" id="searchBtn" data-tip="${L("搜索", "Search")}">⌕</button>
     <select id="tool" data-tip="${L("按工具筛选", "Filter by tool")}"><option value="">${L("全部工具", "All tools")}</option>
       ${tools.map((h) => `<option value="${esc(h)}" ${S.tool === h ? "selected" : ""}>${esc(hName(h))}</option>`).join("")}</select>
@@ -151,16 +155,19 @@ function row(t) {
   const open = S.open.has(t.id), tag = statusTag(t), editing = S.drafts["title:" + t.id] !== undefined;
   const titleHtml = editing ? `<input class="edit" data-edit="title:${t.id}" value="${esc(S.drafts["title:" + t.id])}">`
     : `<span class="title ${t.title_display_source === "provisional" ? "provisional" : ""}">${esc(t.title)}</span>`;
+  const pin = `<button class="icon ${t.pinned ? "on" : ""}" data-act="pin" data-tip="${t.pinned ? L("取消固定", "Unpin") : L("固定（置顶并自动更新）", "Pin (on top, kept updated)")}">📌</button>`;
+  const pinShown = t.pinned || open;
   return `<div class="row ${open ? "open" : ""}" data-task="${t.id}">
-      ${(t.pinned || t.hidden) && t.harness ? chip(t.harness) : ""}${titleHtml}
+      ${t.harness ? chip(t.harness) : ""}${titleHtml}
       ${tag ? `<span class="tag ${tag[0]}">${esc(tag[1])}</span>` : ""}
-      ${t.unread_count > 0 && !open ? `<span class="new" data-tip="${L("展开卡片即算已读", "Opening the card marks them read")}">${L(`${t.unread_count} 新`, `${t.unread_count} new`)}</span>` : ""}
-      ${!open ? `<span class="time">${relative(activity(t))}</span>` : ""}
+      <span class="slotbox"><span class="meta">
+        ${t.unread_count > 0 && !open ? `<span class="new">${L(`${t.unread_count} 新`, `${t.unread_count} new`)}</span>` : ""}
+        ${!open ? `<span class="time">${relative(activity(t))}</span>` : ""}</span>
       <span class="actions">
-        <button class="icon ${t.title_display_source === "user" ? "on keep" : ""}" data-act="lockTitle" data-tip="${t.title_display_source === "user" ? L("解锁名称", "Unlock name") : L("锁定名称", "Lock name")}">${t.title_display_source === "user" ? "🔒" : "🔓"}</button>
-        <button class="icon ${t.hidden ? "keep" : ""}" data-act="hide" data-tip="${t.hidden ? L("在列表中显示", "Show in list") : L("从列表隐藏", "Hide from list")}">${t.hidden ? "◉" : "⊘"}</button>
-        <button class="icon ${t.pinned ? "on keep" : ""}" data-act="pin" data-tip="${t.pinned ? L("取消固定", "Unpin") : L("固定（置顶并自动更新）", "Pin (on top, kept updated)")}">📌</button>
-      </span>
+        <button class="icon ${t.title_display_source === "user" ? "on" : ""}" data-act="lockTitle" data-tip="${t.title_display_source === "user" ? L("解锁名称", "Unlock name") : L("锁定名称", "Lock name")}">${t.title_display_source === "user" ? "🔒" : "🔓"}</button>
+        <button class="icon" data-act="hide" data-tip="${t.hidden ? L("在列表中显示", "Show in list") : L("从列表隐藏", "Hide from list")}">${t.hidden ? "◉" : "⊘"}</button>
+        ${pinShown ? "" : pin}</span></span>
+      ${pinShown ? pin : ""}
     </div>${open ? detail(t) : ""}`;
 }
 
@@ -172,7 +179,11 @@ function detail(row) {
   if (t.topic_suggestion) html += `<div class="note">${L(`主题似乎变了，建议改名为「${esc(t.topic_suggestion.title)}」`, `Topic changed; rename to “${esc(t.topic_suggestion.title)}”?`)}
     <button class="link" data-act="acceptTopic">${L("改名", "Rename")}</button> <button class="link" data-act="keepTopic">${L("保留", "Keep")}</button></div>`;
   if (t.summary_error) html += `<div class="hint" style="color:var(--orange)">${esc(t.summary_error)}</div>`;
-  html += field(t, "summary", "◎", L("目标", "Goal"), t.summary || (t.first_request ? L("最初的请求：", "First request: ") + t.first_request : ""), !t.summary);
+  const editing = ["summary", "status", "next_step"].some((k) => S.drafts[k + ":" + t.id] !== undefined);
+  if (!t.summary && !t.status && !t.next_step && !(t.stages || []).length && !editing)
+    html += `<div class="hint" style="font-size:13px">${row.live_capture ? L("AI 还没有更新这张卡片", "The AI has not updated this card yet")
+      : L("尚未启用任务卡更新，请在设置中启用", "Card updates are not turned on. Turn them on in Settings")}</div>`;
+  html += field(t, "summary", "◎", L("背景", "Goal"), t.summary, false);
   html += field(t, "status", "⚑", L("现状", "Status"), t.status, false);
   html += field(t, "next_step", "↳", L("下一步", "Next step"), t.next_step, false);
   if (S.drafts["notes:" + t.id] !== undefined || t.notes) {
@@ -197,99 +208,50 @@ function field(t, name, glyph, label, value, secondary) {
     <button class="icon lock ${fixed ? "fixed" : ""}" data-act="fix" data-target="${name}" data-on="${fixed}" data-tip="${fixed ? L("解锁：让 AI 继续维护", "Unlock: let AI maintain it") : L("锁定：AI 不再改写", "Lock: AI will not rewrite it")}">${fixed ? "🔒" : "🔓"}</button></div>`;
 }
 
-// The path: phases on one line, steps, decisions; older rows behind a dashed stub.
-function pathRows(t) {
-  // Merged decisions are listed under the decision they were merged into.
-  const decisions = t.decisions.filter((d) => d.category !== "practice" && !d.merged).sort((a, b) => (a.position || 0) - (b.position || 0));
-  const anchored = {}; const loose = [];
-  const nodeIds = new Set(t.nodes.map((n) => n.id));
-  for (const d of decisions) (d.node_id && nodeIds.has(d.node_id) ? (anchored[d.node_id] ||= []) : loose).push(d);
-  // Decisions whose step is gone keep their place in time.
-  loose.sort((a, b) => date(a.created_at) - date(b.created_at));
-  const entries = [];
-  for (const n of t.nodes) {
-    while (loose.length && date(loose[0].created_at) < date(n.created_at)) entries.push({ decision: loose.shift() });
-    entries.push({ node: n });
-    for (const d of anchored[n.id] || []) entries.push({ decision: d });
+// The path: a few stages, oldest first, the last one current, with a pivot where the direction changed.
+// A stage opens to the turns it covers.
+const FORK = `<svg width="9" height="9" viewBox="0 0 9 9"><path d="M4.5 0v4M4.5 4L1 8.5M4.5 4L8 8.5" stroke="currentColor" fill="none" stroke-width="1.2"/></svg>`;
+// What was said, without the speaker label the backend puts in front.
+const said = (v) => v.replace(/^(用户输入|你|User input|You)[:：]\s*/, "");
+const turnsOf = (t) => t.nodes.flatMap((n) => n.sources).sort((a, b) => date(a.created_at) - date(b.created_at));
+// Each turn belongs to the last stage that had started by then; turns from before any start go to the first.
+function stageTurns(stages, turns) {
+  const starts = stages.map((s, i) => ({ i, s })).filter((x) => x.s.kind !== "pivot").map((x) => ({ i: x.i, at: +date(x.s.started_at) }));
+  const out = {};
+  if (!starts.length) return out;
+  const earliest = starts.filter((x) => x.at === starts[0].at).pop().i;
+  for (const turn of turns) {
+    const at = +date(turn.created_at), hit = starts.filter((x) => x.at <= at).pop();
+    (out[hit ? hit.i : earliest] ||= []).push(turn);
   }
-  for (const d of loose) entries.push({ decision: d });
-  const done = Object.fromEntries(t.phases.filter((p) => p.state === "done").map((p) => [p.id, p]));
-  const phaseOfNode = Object.fromEntries(t.nodes.map((n) => [n.id, n.phase_id]));
-  const phaseOf = (e) => (e.node ? e.node.phase_id : phaseOfNode[e.decision.node_id]);
-  // A finished phase is one row, where its last step is, even when its steps are not adjacent.
-  const phaseEntries = {}, phaseEnd = {};
-  entries.forEach((e, i) => { const pid = phaseOf(e); if (pid && done[pid]) { (phaseEntries[pid] ||= []).push(e); phaseEnd[pid] = i; } });
-  const rows = [];
-  entries.forEach((e, i) => {
-    const pid = phaseOf(e);
-    const pending = e.node && !e.node.summarized_at && e.node.summary_source === "capture";
-    const last = rows[rows.length - 1];
-    if (pid && done[pid]) { if (phaseEnd[pid] === i) rows.push({ phase: done[pid], entries: phaseEntries[pid], id: "p:" + pid }); }
-    else if (pending) { if (last && last.pending) last.rounds.push(e.node); else rows.push({ pending: true, rounds: [e.node], id: "r:" + e.node.id }); }
-    else rows.push({ entry: e, id: (e.node || e.decision).id });
-  });
-  return rows.map((r) => (r.pending && r.rounds.length === 1 ? { entry: { node: r.rounds[0] }, id: r.rounds[0].id } : r));
+  return out;
 }
 function trace(t, row) {
-  const rows = pathRows(t);
-  const practices = t.decisions.filter((d) => d.category === "practice" && d.status === "accepted");
-  if (!rows.length && !practices.length) return "";
-  const key = t.id, collapsed = S.collapsed.has("trace:" + key);
-  const recent = row.live_capture ? 6 : 3;
-  let start = 0;
-  const cut = S.cuts[key] && rows.findIndex((r) => r.id === S.cuts[key]);
-  if (cut >= 0 && S.cuts[key]) start = cut;
-  else if (!S.expanded.has("older:" + key) && rows.length > recent + 1) start = rows.length - recent;
-  let html = `<div class="trace-head"><span data-act="toggleTrace" style="cursor:pointer">${collapsed ? "▸" : "▾"} ${L("路径", "Path")} ${collapsed ? rows.length : ""}</span>
-    <span class="grow"></span>${practices.length ? `<button class="link" data-act="practices" data-tip="${L("工作约定：怎么测试、用什么工具等", "Working agreements: how to test, which tools")}">${L(`约定 ${practices.length}`, `${practices.length} agreements`)}</button>` : ""}</div>`;
-  if (S.expanded.has("practices:" + key)) html += `<div class="practices">${practices.map((p) => `<div data-menu="decision" data-id="${p.id}">· ${esc(p.statement)}</div>`).join("")}</div>`;
-  if (collapsed) return html;
-  if (start > 0) html += `<div class="stub"><i></i><button class="link" data-act="earlier">${L(`显示更早的 ${start} 个路径点`, `Show ${start} earlier points`)}</button></div>`;
-  const shown = rows.slice(start);
-  html += shown.map((r, i) => pathRow(t, r, i === shown.length - 1)).join("");
-  return html;
+  const stages = t.stages || [], turns = turnsOf(t);
+  // A question and its answer have no path to show.
+  if (!stages.length || turns.length <= 3) return "";
+  const collapsed = S.collapsed.has("trace:" + t.id), groups = stageTurns(stages, turns);
+  const current = stages.map((s) => s.kind !== "pivot").lastIndexOf(true), finished = row.next_owner === "none";
+  const head = `<div class="trace-head"><span data-act="toggleTrace" style="cursor:pointer">${collapsed ? "▸" : "▾"} ${L("路径", "Path")} ${collapsed ? stages.length : ""}</span></div>`;
+  if (collapsed) return head;
+  return head + stages.map((s, i) => stageRow(t, s, groups[i] || [], i === current, finished && i === current, i === stages.length - 1)).join("");
 }
-function pathRow(t, r, last) {
-  if (r.phase) {
-    const open = S.expanded.has("phase:" + r.phase.id);
-    const kinds = r.entries.map((e) => (e.node ? e.node.kind : "decision"));
-    const mark = ["milestone", "issue", "pivot", "decision"].find((k) => kinds.includes(k)) || "progress";
-    return `<div class="point ${last ? "last" : ""}"><span class="dot square" style="background:${KIND[mark]}" data-tip="${L("已完成的阶段", "Finished phase")}"></span><div class="point-body">
-      <div class="point-head" data-act="phase" data-id="${r.phase.id}" data-row="${r.id}"><span class="text"><b>${esc(r.phase.title)}</b> <span class="sub">${L(`${r.entries.length} 步`, `${r.entries.length} steps`)}</span></span><span class="slot">${open ? "▾" : "▸"}</span></div>
-      ${open ? r.entries.map((e, i) => entryHtml(t, e, i === r.entries.length - 1)).join("") : ""}</div></div>`;
-  }
-  if (r.pending) {
-    const open = S.expanded.has("pending:" + r.id);
-    return `<div class="point ${last ? "last" : ""}"><span class="dot ring"></span><div class="point-body">
-      <div class="point-head" data-act="pending" data-row="${r.id}"><span class="text">${L(`${r.rounds.length} 轮尚未归纳：`, `${r.rounds.length} turns not summarized: `)}${esc(r.rounds[r.rounds.length - 1].summary)}</span>
-      <span class="time">${short(r.rounds[r.rounds.length - 1].created_at)}</span><span class="slot">${open ? "▾" : "▸"}</span></div>
-      ${open ? r.rounds.map((n, i) => entryHtml(t, { node: n }, i === r.rounds.length - 1)).join("") : ""}</div></div>`;
-  }
-  return entryHtml(t, r.entry, last);
-}
-function entryHtml(t, e, last) {
-  if (e.decision) {
-    const d = e.decision, inactive = d.status !== "accepted", open = S.expanded.has("d:" + d.id), key = "decision:" + d.id;
-    const replacement = d.merged ? null : t.decisions.find((x) => x.id === d.superseded_by);
-    const mergedFrom = t.decisions.filter((x) => x.merged && x.superseded_by === d.id);
-    const fixed = t.manual_fields.includes("decision:" + d.id);
-    const body = S.drafts[key] !== undefined ? `<input class="edit" data-edit="${key}" value="${esc(S.drafts[key])}">`
-      : `<span class="text ${inactive ? "strike" : ""}" data-dbl="decision">${esc(d.statement)}${replacement ? `<div class="sub">→ ${L("改为", "Now")}：${esc(replacement.statement)}</div>` : mergedFrom.length && !open ? `<div class="sub">${L(`合并自 ${mergedFrom.length} 条`, `Merged from ${mergedFrom.length}`)}</div>` : d.status === "revoked" ? `<div class="sub">${L("已撤销", "Revoked")}${d.revoked_reason ? "：" + esc(d.revoked_reason) : ""}</div>` : ""}</span>`;
-    return `<div class="point ${last ? "last" : ""}"><span class="dot" style="background:${KIND.decision};opacity:${inactive ? .35 : 1}" data-tip="${inactive ? L("已失效的决定", "Inactive decision") : L("决定", "Decision")}"></span><div class="point-body">
-      <div class="point-head" data-act="decision" data-id="${d.id}" data-menu="decision">${body}<span class="time">${short(d.created_at)}</span>
-      <button class="icon lock ${fixed ? "fixed" : ""}" data-act="fix" data-target="decision:${d.id}" data-on="${fixed}" data-tip="${fixed ? L("已锁定：AI 不会替代或撤销（点击解锁）", "Locked: AI will not supersede or revoke it") : L("锁定：AI 不再替代或撤销", "Lock: AI will not supersede or revoke it")}">${fixed ? "🔒" : "🔓"}</button></div>
-      ${open ? `<div class="source">${d.rationale ? `${L("理由", "Why")}：${esc(d.rationale)}\n` : ""}${(d.alternatives || []).map((a) => `${L("未采用", "Not chosen")}：${esc(a.option)}${a.reason ? `（${esc(a.reason)}）` : ""}`).join("\n")}${mergedFrom.length ? `${L(`合并自 ${mergedFrom.length} 条：`, `Merged from ${mergedFrom.length}:`)}\n${mergedFrom.map((x) => "· " + esc(x.statement)).join("\n")}` : ""}</div>` : ""}</div></div>`;
-  }
-  const n = e.node, key = "node:" + n.id, open = S.expanded.has("n:" + n.id), fixed = n.summary_source === "manual";
-  const pending = !n.summarized_at && n.summary_source === "capture";
-  const fresh = pending && (n.sources.some((s) => !s.read) || Date.now() - date(n.created_at) < 86400000);
-  const body = S.drafts[key] !== undefined ? `<input class="edit" data-edit="${key}" value="${esc(S.drafts[key])}">`
-    : `<span class="text" data-dbl="node" style="${n.summary_source === "fold" ? "color:var(--muted)" : ""}">${esc(n.summary)}</span>`;
-  return `<div class="point ${last ? "last" : ""}"><span class="dot ${fresh ? "ring" : ""}" style="background:${KIND[n.kind] || KIND.progress}" data-tip="${fresh ? L("尚未归纳的新进展", "New, not summarized yet") : kindName(n.kind)}"></span><div class="point-body">
-    <div class="point-head" data-act="node" data-id="${n.id}" data-menu="node">${body}<span class="time">${short(n.created_at)}</span>
-    <button class="icon lock ${fixed ? "fixed" : ""}" data-act="fix" data-target="node:${n.id}" data-on="${fixed}" data-tip="${fixed ? L("已锁定（点击解锁）", "Locked (click to unlock)") : L("锁定：AI 不再改写", "Lock: AI will not rewrite it")}">${fixed ? "🔒" : "🔓"}</button></div>
-    ${open ? (n.sources.length ? n.sources.map((s) => `<div class="source">${esc(s.excerpt || L("这一轮没有保存文字。", "No text was saved for this turn."))}</div>`).join("") : `<div class="hint">${L("没有保存原文", "No original text saved")}</div>`)
-      + (t.jump ? `<button class="link" data-act="openSession">${esc(t.jump.label)}</button>` : "") : ""}</div></div>`;
+function stageRow(t, s, turns, current, finished, last) {
+  const pivot = s.kind === "pivot", key = "stage:" + t.id + ":" + s.title;
+  const readable = turns.filter((x) => x.excerpt), open = S.expanded.has(key) && readable.length > 0;
+  const dot = pivot ? `<span class="dot fork" data-tip="${L("转向", "Pivot")}">${FORK}</span>`
+    : finished ? `<span class="dot done" data-tip="${L("已完成", "Done")}">✓</span>`
+    : `<span class="dot ${current ? "cur" : ""}" data-tip="${current ? L("当前", "Current") : L("路径点", "Path point")}"></span>`;
+  const body = S.drafts[key] !== undefined ? `<input class="edit" data-edit="${esc(key)}" value="${esc(S.drafts[key])}">`
+    : `<span class="text ${current ? "cur" : "past"}" data-dbl="stage">${pivot ? L("转向：", "Pivot: ") : ""}${esc(s.title)}</span>`;
+  const count = turns.length ? L(`${turns.length} 轮 · `, `${turns.length} ${turns.length === 1 ? "turn" : "turns"} · `) : "";
+  return `<div class="point ${last ? "last" : ""}">${dot}<div class="point-body">
+    <div class="point-head" data-act="stage" data-stage="${esc(s.title)}" data-menu="stage">${body}
+      <span class="time">${pivot ? "" : count}${s.started_at ? day(s.started_at) : ""}</span>
+      <button class="icon lock ${s.fixed ? "fixed" : ""}" data-act="fixStage" data-on="${!!s.fixed}" data-tip="${s.fixed ? L("解锁", "Unlock") : L("锁定", "Lock")}">${s.fixed ? "🔒" : "🔓"}</button>
+      <span class="slot">${readable.length ? (open ? "▾" : "▸") : ""}</span></div>
+    ${open ? readable.map((x) => `<div class="turn" data-act="turn" data-turn="${x.id}"><span class="text ${S.expanded.has("turn:" + x.id) ? "" : "clip"}">${esc(said(x.excerpt))}</span><span class="time">${day(x.created_at)}</span></div>`).join("") : ""}
+  </div></div>`;
 }
 
 // ---------- render + events
@@ -328,12 +290,9 @@ $("#list").addEventListener("click", async (ev) => {
     case "copyCommand": return copy(t.jump.command, id);
     case "collapse": return toggleTask(id);
     case "toggleTrace": { const k = "trace:" + id; S.collapsed.has(k) ? S.collapsed.delete(k) : S.collapsed.add(k); return renderList(); }
-    case "practices": toggle("practices:" + id); return renderList();
-    case "earlier": delete S.cuts[id]; S.expanded.add("older:" + id); return renderList();
-    case "phase": toggle("phase:" + act.dataset.id); return renderList();
-    case "pending": toggle("pending:" + act.dataset.row); return renderList();
-    case "decision": toggle("d:" + act.dataset.id); return renderList();
-    case "node": toggle("n:" + act.dataset.id); return renderList();
+    case "stage": toggle("stage:" + id + ":" + act.dataset.stage); return renderList();
+    case "turn": toggle("turn:" + act.dataset.turn); return renderList();
+    case "fixStage": return run(() => call("task_edit_stage", { task_id: id, title: act.closest("[data-stage]").dataset.stage, fixed: act.dataset.on !== "true" }));
   }
 });
 const toggle = (k) => (S.expanded.has(k) ? S.expanded.delete(k) : S.expanded.add(k));
@@ -347,8 +306,7 @@ $("#list").addEventListener("dblclick", (ev) => {
   if (!dbl || !t) return;
   const what = dbl.dataset.dbl;
   if (["summary", "status", "next_step", "notes"].includes(what)) S.drafts[what + ":" + id] = t[what] || "";
-  else if (what === "node") { const nid = el.closest("[data-id]").dataset.id; S.drafts["node:" + nid] = t.nodes.find((n) => n.id === nid).summary; }
-  else if (what === "decision") { const did = el.closest("[data-id]").dataset.id; S.drafts["decision:" + did] = t.decisions.find((d) => d.id === did).statement; }
+  else if (what === "stage") { const title = el.closest("[data-stage]").dataset.stage; S.drafts["stage:" + id + ":" + title] = title; }
   renderList();
   const input = document.querySelector(".edit"); if (input) { input.focus(); input.select?.(); }
 });
@@ -360,13 +318,14 @@ async function commit(key, value, cancel) {
   if (cancel) return renderList();
   const [what, id] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
   value = value.trim();
-  const owner = Object.values(S.details).find((t) => t.nodes.some((n) => n.id === id) || t.decisions.some((d) => d.id === id));
   if (what === "title") { if (value) await run(() => call("task_update", { task_id: id, title: value })); return; }
   if (["summary", "status", "next_step", "notes"].includes(what)) {
     const t = S.details[id]; if (t && (t[what] || "") !== value) await run(() => call("task_update", { task_id: id, [what]: value })); else renderList(); return;
   }
-  if (what === "node" && owner && value) await run(() => call("task_edit_node", { task_id: owner.id, node_id: id, summary: value }));
-  if (what === "decision" && owner && value) await run(() => call("task_edit_decision", { task_id: owner.id, decision_id: id, statement: value }));
+  if (what === "stage") {
+    const task = id.slice(0, id.indexOf(":")), title = id.slice(id.indexOf(":") + 1);
+    if (value && value !== title) await run(() => call("task_edit_stage", { task_id: task, title, new_title: value }));
+  }
   renderList();
 }
 $("#list").addEventListener("keydown", (ev) => {
@@ -409,23 +368,13 @@ $("#list").addEventListener("contextmenu", (ev) => {
   ev.preventDefault();
   const t = S.details[id], summary = S.state.tasks.find((x) => x.id === id);
   const target = el.closest("[data-menu]");
-  if (target?.dataset.menu === "node") {
-    const nid = target.dataset.id, n = t.nodes.find((x) => x.id === nid), locked = n.summary_source === "manual";
+  if (target?.dataset.menu === "stage") {
+    const title = target.dataset.stage, stage = (t.stages || []).find((x) => x.title === title) || {};
     return menu(ev.clientX, ev.clientY, [
-      { label: L("编辑", "Edit"), run: () => { S.drafts["node:" + nid] = n.summary; renderList(); } },
-      { label: locked ? L("解锁", "Unlock") : L("锁定", "Lock"), run: () => run(() => call("task_set_fixed", { task_id: id, target: "node:" + nid, fixed: !locked })) },
-      { label: L("复制", "Copy"), run: () => copy(n.summary, nid) },
-      { label: L("折叠之前的路径点", "Fold earlier points"), run: () => { S.cuts[id] = (pathRows(t).find((r) => r.id === nid || r.entries?.some((e) => e.node?.id === nid) || r.rounds?.some((x) => x.id === nid)) || {}).id; S.expanded.delete("older:" + id); renderList(); } },
-      "-", { label: L("删除", "Delete"), danger: true, run: () => confirmDelete(L("删除这个路径点？", "Delete this point?"), n.summary, () => call("task_delete_item", { task_id: id, kind: "node", item_id: nid })) },
-    ]);
-  }
-  if (target?.dataset.menu === "decision") {
-    const did = target.dataset.id, d = t.decisions.find((x) => x.id === did), locked = t.manual_fields.includes("decision:" + did);
-    return menu(ev.clientX, ev.clientY, [
-      { label: L("编辑", "Edit"), run: () => { S.drafts["decision:" + did] = d.statement; renderList(); } },
-      { label: locked ? L("解锁", "Unlock") : L("锁定", "Lock"), run: () => run(() => call("task_set_fixed", { task_id: id, target: "decision:" + did, fixed: !locked })) },
-      { label: L("复制", "Copy"), run: () => copy(d.statement, did) },
-      "-", { label: L("删除", "Delete"), danger: true, run: () => confirmDelete(L("删除这个决定？", "Delete this decision?"), d.statement, () => call("task_delete_item", { task_id: id, kind: "decision", item_id: did })) },
+      { label: L("编辑", "Edit"), run: () => { S.drafts["stage:" + id + ":" + title] = title; renderList(); } },
+      { label: stage.fixed ? L("解锁", "Unlock") : L("锁定", "Lock"), run: () => run(() => call("task_edit_stage", { task_id: id, title, fixed: !stage.fixed })) },
+      { label: L("复制", "Copy"), run: () => copy(title, id) },
+      "-", { label: L("删除", "Delete"), danger: true, run: () => confirmDelete(L("删除这个路径点？", "Delete this point?"), title, () => call("task_edit_stage", { task_id: id, title, delete: true })) },
     ]);
   }
   if (target?.dataset.menu === "notes") {
@@ -490,6 +439,7 @@ async function settings() {
       <div class="line"><span class="grow">${L("启用任务卡更新", "Update task cards")}</span><button class="switch ${current.ai.enabled ? "on" : ""}" data-switch="ai.enabled"></button></div>
       <div class="line"><span class="grow">${L("维护范围", "Cards for")}</span>${seg("ai.scope", current.ai.scope, [["pinned", L("固定的任务", "Pinned")], ["all", L("所有任务", "All")]])}</div>
       <div class="line"><span class="grow">${L("任务名称", "Task name")}</span>${seg("ai.title_mode", current.ai.title_mode, [["ai", L("智能任务标题", "Smart title")], ["session", L("原会话标题", "Session title")]])}</div>
+      <div class="line"><span class="grow">${L("会话历史", "History")}</span>${seg("capture.history", current.capture.history || "prompts", [["prompts", L("只存你的提问", "Your prompts")], ["all", L("提问和 AI 回复", "Prompts and replies")], ["none", L("都不存", "Nothing")]])}</div>
       <div class="line"><span class="grow">${L("采集范围", "Capture")}</span>${seg("capture.scope", current.capture.scope, [["all", L("所有项目", "All projects")], ["projects", L("指定项目", "Selected")]])}</div>
       ${current.capture.scope === "projects" ? `<div class="line" style="display:block"><textarea class="roots" id="roots">${esc(current.capture.roots.join("\n"))}</textarea><button class="btn" id="saveRoots">${L("应用", "Apply")}</button></div>` : ""}
     </div>
@@ -506,7 +456,7 @@ async function settings() {
       ${storage ? `<div class="line"><span class="grow hint">${L(`本机数据 ${mb(storage.database_bytes)} · 备份 ${storage.backups.length} 个，共 ${mb(storage.backup_bytes)}`, `Data ${mb(storage.database_bytes)} · ${storage.backups.length} backups, ${mb(storage.backup_bytes)}`)}</span>
         ${storage.backups.length > 1 ? `<button class="btn" id="prune">${L("清理旧备份…", "Clean up old backups…")}</button>` : ""}</div>
         <div class="line"><span class="grow hint">${esc(storage.path)}</span><button class="btn" id="folder">${L("打开文件夹", "Open folder")}</button></div>` : ""}
-      <div class="line"><span class="grow"></span><button class="btn danger" id="uninstall">${L("卸载 Task Trace…", "Uninstall Task Trace…")}</button></div>
+      <div class="line"><span class="grow"></span><button class="btn danger" id="uninstall">${L("卸载 hhhh…", "Uninstall hhhh…")}</button></div>
     </div>
     <div class="foot"><button class="btn primary" data-close>${L("完成", "Done")}</button></div>`);
   const sheet = $("#sheet");
@@ -521,7 +471,7 @@ async function settings() {
   sheet.querySelectorAll("[data-hooks]").forEach((b) => (b.onclick = () => {
     const h = tools.find((x) => x.id === b.dataset.hooks);
     if (hooksOn(h)) {
-      modal(`<h2>${L(`关闭 ${h.label} 的 hooks？`, `Turn off hooks for ${h.label}?`)}</h2><p>${L(`只从 ${h.config_path} 去掉 Task Trace 的 hooks，其他设置不动。之后 ${h.label} 的新会话不再实时记录，已有记录保留。`, `Only Task Trace's hooks are taken out of ${h.config_path}. New ${h.label} sessions will no longer be traced; existing records stay.`)}</p>
+      modal(`<h2>${L(`关闭 ${h.label} 的 hooks？`, `Turn off hooks for ${h.label}?`)}</h2><p>${L(`只从 ${h.config_path} 去掉 hhhh 的 hooks，其他设置不动。之后 ${h.label} 的新会话不再实时记录，已有记录保留。`, `Only hhhh's hooks are taken out of ${h.config_path}. New ${h.label} sessions will no longer be traced; existing records stay.`)}</p>
         <div class="foot"><button class="btn" id="back">${L("取消", "Cancel")}</button><button class="btn primary" id="off">${L("关闭", "Turn off")}</button></div>`);
       $("#back").onclick = settings;
       $("#off").onclick = () => setHooks(h, false);
@@ -544,20 +494,20 @@ async function setHooks(h, enabled) {
   const el = document.getElementById("note-" + h.id); if (el) el.textContent = note;
 }
 async function uninstall() {
-  modal(`<h2>${L("卸载 Task Trace？", "Uninstall Task Trace?")}</h2><p>${L("会从所有 AI 工具里移除 Task Trace 的 hooks 和插件。删除数据会同时删掉本机记录和备份。之后在系统里卸载这个应用即可。", "Removes Task Trace's hooks and plugins from every AI tool. Deleting data also removes the local records and backups. Then uninstall the app from your system.")}</p>
+  modal(`<h2>${L("卸载 hhhh？", "Uninstall hhhh?")}</h2><p>${L("会从所有 AI 工具里移除 hhhh 的 hooks 和插件。删除数据会同时删掉本机记录和备份。之后在系统里卸载这个应用即可。", "Removes hhhh's hooks and plugins from every AI tool. Deleting data also removes the local records and backups. Then uninstall the app from your system.")}</p>
     <div class="foot"><button class="btn" data-close>${L("取消", "Cancel")}</button><button class="btn" id="keep">${L("只移除 hooks", "Remove hooks only")}</button><button class="btn danger" id="all">${L("移除 hooks 并删除数据", "Remove hooks and delete data")}</button></div>`);
   const go = async (deleteData) => { try { const r = await api("POST", "/api/uninstall", { delete_data: deleteData });
-      modal(`<h2>${L("已完成", "Done")}</h2><p>${r.failed.length ? esc(r.failed.map((f) => `${f.harness}: ${f.error}`).join("\n")) : L("所有 hooks 已移除。现在可以在系统里卸载 Task Trace。", "All hooks are removed. You can now uninstall Task Trace from your system.")}</p><div class="foot"><button class="btn primary" data-close>OK</button></div>`);
+      modal(`<h2>${L("已完成", "Done")}</h2><p>${r.failed.length ? esc(r.failed.map((f) => `${f.harness}: ${f.error}`).join("\n")) : L("所有 hooks 已移除。现在可以在系统里卸载 hhhh。", "All hooks are removed. You can now uninstall hhhh from your system.")}</p><div class="foot"><button class="btn primary" data-close>OK</button></div>`);
     } catch (e) { S.error = String(e.message || e); closeModal(); render(); } };
   $("#keep").onclick = () => go(false); $("#all").onclick = () => go(true);
 }
 async function addTool() {
   const info = await api("GET", "/api/integration");
   const command = (id) => [info.python, info.collector, "--harness", id, "--format", "claude-code"].map((p) => (/\s/.test(p) ? `"${p}"` : p)).join(" ");
-  const prompt = (id) => `Please connect yourself (this AI tool) to Task Trace, a task log running on this computer. Use the tool id "${id}".
+  const prompt = (id) => `Please connect yourself (this AI tool) to hhhh, a task log running on this computer. Use the tool id "${id}".
 
 1. Find how this tool runs shell commands on lifecycle events (hooks, callbacks, plugins), at the user level, and read its documentation or source if needed.
-2. Register this command for each event below, passing the event's JSON on stdin and replacing EVENT with the Task Trace name in brackets:
+2. Register this command for each event below, passing the event's JSON on stdin and replacing EVENT with the hhhh name in brackets:
    ${command(id)} --event EVENT
    - a session starts [SessionStart]
    - the user sends a message [UserPromptSubmit]
@@ -565,7 +515,7 @@ async function addTool() {
    - the reply for a turn is finished [Stop]
    - the turn failed with an error, if available [StopFailure]
    - the session ends, if available [SessionEnd]
-3. Task Trace reads these fields when present (other spellings like sessionId or workdir also work): session_id, cwd, prompt (on UserPromptSubmit), last_assistant_message (on Stop), tool_name and tool_input (on PreToolUse). If the hook payload lacks them, write a small wrapper script that adds them and then calls the command.
+3. hhhh reads these fields when present (other spellings like sessionId or workdir also work): session_id, cwd, prompt (on UserPromptSubmit), last_assistant_message (on Stop), tool_name and tool_input (on PreToolUse). If the hook payload lacks them, write a small wrapper script that adds them and then calls the command.
 4. On UserPromptSubmit the command prints {"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"…"}}. If this tool can add hook output to your context, make sure that text reaches you (convert the format in a wrapper if needed).
 5. If this tool has no hooks at all, append one JSON line per event to ${info.inbox}/${id}/events.jsonl instead, with hook_event_name set to the names above.
 6. Back up every file before changing it, change nothing unrelated, and show me the diff.`;
@@ -592,10 +542,10 @@ function onboarding() {
   const candidates = (S.state.harnesses || []).filter((h) => h.detected && h.hooks_supported && !hooksOn(h));
   const chosen = new Set(candidates.map((h) => h.id));
   const draw = () => {
-    modal(`<h2>${L("欢迎使用 Task Trace", "Welcome to Task Trace")}</h2>
+    modal(`<h2>${L("欢迎使用 hhhh", "Welcome to hhhh")}</h2>
       <div class="line"><span class="grow">${L("语言", "Language")}</span><span class="seg"><button data-lang="zh" class="${lang === "zh" ? "on" : ""}">中文</button><button data-lang="en" class="${lang === "en" ? "on" : ""}">English</button></span></div>
       ${candidates.length ? `<h3>${L("为 AI 工具安装 hooks", "Install hooks for your AI tools")}</h3>
-        <p class="hint">${L("装上后，这些工具的会话会实时出现在这里，任务卡由会话里的 AI 自动维护。每个工具会修改下面的配置文件：先备份，只添加 Task Trace 的条目。", "With hooks installed, these tools' sessions show up here and their AI keeps the task cards. Each tool's config file below is changed: backed up first, only Task Trace entries are added.")}</p>
+        <p class="hint">${L("装上后，这些工具的会话会实时出现在这里，任务卡由会话里的 AI 自动维护。每个工具会修改下面的配置文件：先备份，只添加 hhhh 的条目。", "With hooks installed, these tools' sessions show up here and their AI keeps the task cards. Each tool's config file below is changed: backed up first, only hhhh entries are added.")}</p>
         ${candidates.map((h) => `<label class="line"><input type="checkbox" data-pick="${h.id}" ${chosen.has(h.id) ? "checked" : ""}><span class="grow"><b>${esc(h.label)}</b><div class="hint">${esc(h.config_path || "")}</div></span></label>`).join("")}` : ""}
       <div class="foot">${candidates.length ? `<button class="btn" data-close>${L("以后再说", "Not now")}</button><button class="btn primary" id="install">${L("全部安装", "Install all")}</button>` : `<button class="btn primary" data-close>${L("开始使用", "Get started")}</button>`}</div>`);
     $("#sheet").querySelectorAll("[data-lang]").forEach((b) => (b.onclick = async () => { lang = b.dataset.lang; localStorage.lang = lang; await saveSettings({ ai: { language: lang } }); render(); draw(); }));

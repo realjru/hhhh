@@ -1,16 +1,12 @@
 # Build hhhh and attach it to a GitHub release. Push a tag like v0.7.0 (or run it by hand).
-# The MVP ships macOS only; the Windows/Linux build (cross/) runs only when started by hand with "cross" checked.
+# Releases carry the macOS and Linux installers. Windows is built too, but only kept as a workflow
+# artifact until it has been tested on a real Windows machine.
 name: Release
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
-    inputs:
-      cross:
-        description: "Also build Windows and Linux (not released yet)"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -33,7 +29,7 @@ jobs:
             dist/hhhh.rb
 
   cross:
-    if: github.event_name == 'workflow_dispatch' && inputs.cross
+    continue-on-error: ${{ matrix.os == 'windows-latest' }}  # Not released yet; must not block macOS and Linux.
     strategy:
       fail-fast: false
       matrix:
@@ -68,6 +64,8 @@ jobs:
       - name: Backend tests
         working-directory: plugins/task-trace
         continue-on-error: ${{ runner.os == 'Windows' }}  # Not yet verified on Windows; see the log.
+        env:
+          TMPDIR: ${{ runner.temp }}  # /tmp counts as a scratch folder, which the tests' projects must not be in.
         run: python -m unittest discover -s tests
       - name: Bundle the backend, hook launcher and Python
         run: python cross/prepare.py --target ${{ matrix.target }}
@@ -88,8 +86,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
+          name: macos
           path: out
-          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: x86_64-unknown-linux-gnu
+          path: out
       - name: Checksums
         working-directory: out
         run: |
@@ -102,5 +104,5 @@ jobs:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
         run: |
           gh release create "$TAG" out/* --repo "${{ github.repository }}" --title "hhhh $TAG" \
-            --notes "macOS 14+: download hhhh-*.dmg. The app is not signed: the first time, right-click it in Applications and choose Open. See README for details." \
+            --notes "macOS 14+: hhhh-*.dmg. Linux x64: the .deb or the .AppImage. The apps are not signed; see the README for the first launch." \
             $([ "${{ github.ref_type }}" = tag ] || echo --prerelease)

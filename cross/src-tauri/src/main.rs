@@ -1,4 +1,4 @@
-//! Task Trace for Windows and Linux: starts the local service (the same Python backend as the
+//! hhhh for Windows and Linux: starts the local service (the same Python backend as the
 //! macOS app), shows the web interface in a window, and keeps a tray icon with the common switches.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -312,7 +312,7 @@ fn main() {
             ])?;
             let icon = TrayIconBuilder::with_id("trace")
                 .icon(trace_icon(false))
-                .tooltip("Task Trace")
+                .tooltip("hhhh")
                 .menu(&menu)
                 .on_menu_event(|app, event| {
                     let app = app.clone();
@@ -351,14 +351,14 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Closing the window keeps Task Trace running in the tray.
+            // Closing the window keeps hhhh running in the tray.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
             }
         })
         .build(tauri::generate_context!())
-        .expect("Task Trace could not start")
+        .expect("hhhh could not start")
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 if let Some(mut child) = app.state::<Service>().0.lock().unwrap().take() {

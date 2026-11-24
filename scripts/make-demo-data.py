@@ -55,25 +55,15 @@ TEXT = {
              {"goal": "做一份给管理层看的季度业务复盘 PPT", "status": "大纲和数据页已完成，正在做结论页",
               "next": "补上问题和下季度计划的结论页", "next_owner": "ai", "stages": ["定大纲", "制作页面"]}),
         ]),
-        ("gemini-cli", "demo-script", "science-video", [
-            (14, "写一个三分钟的科普短视频脚本，讲清楚为什么回程总觉得比去程快", "初稿写好了。开头我给了两个版本，你选一个。",
-             {"title": "回程效应科普脚本", "goal": "写一个讲清回程效应的科普短视频脚本", "status": "初稿已完成，开头有两个版本待选",
-              "next": "等你选定开头的版本", "next_owner": "user", "stages": ["写初稿"]}),
+        ("gemini-cli", "demo-article", "launch-post", [
+            (14, "帮我写一篇新产品的发布文章，面向普通用户，一千字左右", "初稿写好了。标题给了三个，你选一个。",
+             {"title": "写产品发布文章", "goal": "写一篇面向普通用户的新产品发布文章", "status": "初稿已完成，标题有三个待选",
+              "next": "等你选定标题", "next_owner": "user", "stages": ["写初稿"]}),
         ]),
-        ("claude-code", "demo-vector", "notes", [
-            (95, "我要给笔记做语义搜索，几种主流向量数据库该怎么选？", "按你的数据量，用嵌入式的就够了。对比和理由如下。",
-             {"title": "向量数据库怎么选", "goal": "弄清给笔记做语义搜索该用哪种向量数据库", "status": "已对比主要选项并给出建议",
-              "next": "需要时再补充性能数据", "next_owner": "ai", "stages": ["对比选型"]}),
-        ]),
-        ("qwen-code", "demo-rsshub", "rsshub", [
-            (6, "在这台 Mac 上装一个本地的 RSSHub，开机自动启动", None,
-             {"title": "安装本地 RSSHub", "goal": "在本机装好 RSSHub 并让它开机自启", "status": "依赖已装好，正在配置开机自启",
-              "next": "写入自启配置并验证", "next_owner": "ai", "stages": ["安装"]}),
-        ]),
-        ("codex", "demo-blog", "blog", [
-            (2900, "给博客换一个更简洁的主题，文章链接不能变", "已换好主题，旧链接全部可用。",
-             {"title": "博客换主题", "goal": "给博客换一个简洁的主题，文章链接不变", "status": "主题已换好，旧链接全部可用",
-              "next": "上线后留意排版问题", "next_owner": "ai", "stages": ["更换主题"]}),
+        ("qwen-code", "demo-setup", "new-laptop", [
+            (6, "新电脑到了，帮我把开发环境装好：Git、Node、Python 和常用的命令行工具", None,
+             {"title": "配置新电脑开发环境", "goal": "在新电脑上装好常用的开发环境", "status": "基础工具已装好，正在安装语言运行环境",
+              "next": "装完后逐个验证能用", "next_owner": "ai", "stages": ["安装"]}),
         ]),
     ],
     "en": [
@@ -112,25 +102,15 @@ TEXT = {
              {"goal": "A quarterly business review deck for management", "status": "Outline and data slides are done; writing conclusions",
               "next": "Add the problems and next-quarter slides", "next_owner": "ai", "stages": ["Outline", "Build slides"]}),
         ]),
-        ("gemini-cli", "demo-script", "science-video", [
-            (14, "Write a three-minute explainer video script on why the trip back always feels shorter", "The draft is done. There are two openings; pick one.",
-             {"title": "Return-trip effect script", "goal": "An explainer video script on the return-trip effect", "status": "The draft is done; two openings to choose from",
-              "next": "Your call: pick the opening", "next_owner": "user", "stages": ["Write the draft"]}),
+        ("gemini-cli", "demo-article", "launch-post", [
+            (14, "Write a launch post for our new product, for general readers, about 600 words", "The draft is done. There are three titles; pick one.",
+             {"title": "Product launch post", "goal": "A launch post for the new product, for general readers", "status": "The draft is done; three titles to choose from",
+              "next": "Your call: pick the title", "next_owner": "user", "stages": ["Write the draft"]}),
         ]),
-        ("claude-code", "demo-vector", "notes", [
-            (95, "I want semantic search over my notes. How do I choose among the main vector databases?", "At your size an embedded one is enough. Comparison and reasons below.",
-             {"title": "Choosing a vector database", "goal": "Work out which vector database suits note search", "status": "The main options are compared, with a recommendation",
-              "next": "Add performance numbers if needed", "next_owner": "ai", "stages": ["Compare options"]}),
-        ]),
-        ("qwen-code", "demo-rsshub", "rsshub", [
-            (6, "Install a local RSSHub on this Mac and start it at login", None,
-             {"title": "Install local RSSHub", "goal": "RSSHub installed on this Mac, starting at login", "status": "Dependencies are installed; setting up start at login",
-              "next": "Write the login item and verify", "next_owner": "ai", "stages": ["Install"]}),
-        ]),
-        ("codex", "demo-blog", "blog", [
-            (2900, "Give the blog a cleaner theme without changing post links", "The theme is switched; every old link works.",
-             {"title": "New blog theme", "goal": "A cleaner blog theme with post links unchanged", "status": "The theme is switched; old links all work",
-              "next": "Watch for layout problems after release", "next_owner": "ai", "stages": ["Switch theme"]}),
+        ("qwen-code", "demo-setup", "new-laptop", [
+            (6, "My new laptop arrived. Set up the dev environment: Git, Node, Python and the usual command-line tools", None,
+             {"title": "Set up the new laptop", "goal": "A working dev environment on the new laptop", "status": "Basic tools are installed; installing language runtimes",
+              "next": "Verify each tool once installed", "next_owner": "ai", "stages": ["Install"]}),
         ]),
     ],
 }
@@ -193,13 +173,12 @@ def main():
     # Two pinned tasks: a long one with a path, and a short one that has none yet.
     for session in ("demo-hhhh", "demo-ppt"):
         store.task_pin(task_of(session), True)
-    send("qwen-code", "demo-rsshub", "rsshub", "PermissionRequest", 5, prompt_id="demo-rsshub-p1",
-         tool_name="Bash", tool_input={"command": "launchctl load ~/Library/LaunchAgents/rsshub.plist"})
-    # Codex sessions without a session file count as host-internal and are hidden; these are real tasks.
-    for session in ("demo-ppt", "demo-blog"):
-        store.task_set_visibility(task_of(session), "shown")
-    # Earlier work has been read; the video script has a new reply waiting.
-    for session in ("demo-hhhh", "demo-ppt", "demo-vector", "demo-rsshub", "demo-blog"):
+    send("qwen-code", "demo-setup", "new-laptop", "PermissionRequest", 5, prompt_id="demo-setup-p1",
+         tool_name="Bash", tool_input={"command": "brew install node python"})
+    # Codex sessions without a session file count as host-internal and are hidden; this is a real task.
+    store.task_set_visibility(task_of("demo-ppt"), "shown")
+    # Earlier work has been read; the launch post has a new reply waiting.
+    for session in ("demo-hhhh", "demo-ppt", "demo-setup"):
         task_id = task_of(session)
         sources = [s["id"] for n in store.task_get(task_id)["task"]["nodes"] for s in n["sources"]]
         store.task_mark_read(task_id, sources)
