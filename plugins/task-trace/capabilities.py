@@ -70,6 +70,12 @@ def hook_state(harness, home=None, expected=None):
         path = Path(os.environ["CODEX_HOME"]) / "hooks.json"
     if harness == "claude-code" and os.environ.get("CLAUDE_CONFIG_DIR"):
         path = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "settings.json"
+    if harness == "opencode":  # Same lookup as harness_config.default_config, which is where it gets installed.
+        custom, xdg = os.environ.get("OPENCODE_CONFIG_DIR"), os.environ.get("XDG_CONFIG_HOME")
+        if custom:
+            path = Path(custom).expanduser() / "plugins/task-trace.js"
+        elif xdg and Path(xdg).is_absolute():
+            path = Path(xdg) / "opencode/plugins/task-trace.js"
     import extra_harnesses
     if extra_harnesses.SPECS.get(harness, {}).get("shape") in ("list", "scripts"):
         return extra_harnesses.state(harness) if home is None else _whole_state(harness, home)

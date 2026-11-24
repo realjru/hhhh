@@ -922,6 +922,8 @@ class ExtraHarnessTests(unittest.TestCase):
         patcher = mock.patch.dict(os.environ, {"HOME": str(self.home)})
         patcher.start()
         self.addCleanup(patcher.stop)
+        for name in ("XDG_CONFIG_HOME", "OPENCODE_CONFIG_DIR"):  # Set on CI runners; would point outside the temporary home.
+            os.environ.pop(name, None)
 
     def normalize(self, harness, event, payload, env=None):
         import extra_harnesses
@@ -1076,6 +1078,15 @@ class ReapplyTests(ExtraHarnessTests):
                               (extra_harnesses.SPECS.get(harness, {}).get("own_file") or harness in ("kilo", "opencode", "amp"))], [], harness)
             harness_config.unconfigure(path, harness, apply=True)
             self.assertEqual(capabilities.hook_state(harness, home=self.home), "not_installed", harness)
+
+    def test_opencode_is_found_where_xdg_config_home_puts_it(self):
+        import harness_config, capabilities
+        with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.home / "xdg")}):
+            path = harness_config.default_config("opencode")
+            self.assertEqual(path, self.home / "xdg/opencode/plugins/task-trace.js")
+            harness_config.configure(path, "opencode", apply=True, collector="/new/task-trace/collector.py", python="/usr/bin/python3")
+            self.assertEqual(capabilities.hook_state("opencode", home=self.home), "installed")
+        self.assertEqual(capabilities.hook_state("opencode", home=self.home), "not_installed")
 
 
 class CardQualityTests(Harness):
