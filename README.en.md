@@ -8,7 +8,7 @@
 
 **When several Claude Code or Codex sessions are running at once, switch back to any of them and know where it stands in seconds.**
 
-<a href="https://github.com/realjru/task-trace/releases/latest"><img src="https://img.shields.io/github/v/release/realjru/task-trace?style=flat-square&label=download" alt="Download the latest release"></a>
+<a href="https://github.com/realjru/hhhh/releases/latest"><img src="https://img.shields.io/github/v/release/realjru/hhhh?style=flat-square&label=download" alt="Download the latest release"></a>
 <img src="https://img.shields.io/badge/macOS-14%2B-111111?style=flat-square&logo=apple" alt="macOS 14+">
 <img src="https://img.shields.io/badge/Linux-x64-111111?style=flat-square&logo=linux&logoColor=white" alt="Linux x64">
 <img src="https://img.shields.io/badge/AI%20tools-15-6f42c1?style=flat-square" alt="Connects 15 AI tools">
@@ -34,7 +34,7 @@ The cost: it adds hooks to your AI tools' config (backed up first, removable in 
 </div>
 
 - The **state** shows in the list: Working (the AI is running), Replied (it finished; your turn to read), Your call (it is asking you), Needs approval (stuck on a permission prompt). The last three wait on you.
-- **Goal, status and next step** are one line each, at most 64 characters.
+- **Goal, status and next step** are one line each, at most 64 Latin characters or 32 Chinese ones.
 - The **path** is the few major stages the task went through, with a "Pivot" where the direction changed. Open a stage to see what you said in each of its turns. A short session of two or three turns has no path.
 - Double-click anything to edit it. What you edit is locked, and the AI no longer rewrites it.
 - **Pin** important tasks to the top of the list. "N new" means replies you have not looked at.
@@ -49,7 +49,7 @@ Needs macOS 14 or later, and Python 3 (the hooks run on it; any Mac with the Xco
 brew install --cask realjru/tap/hhhh
 ```
 
-Or download `hhhh-<version>.dmg` from [Releases](https://github.com/realjru/task-trace/releases/latest) and drag hhhh into Applications.
+Or download `hhhh-<version>.dmg` from [Releases](https://github.com/realjru/hhhh/releases/latest) and drag hhhh into Applications.
 
 <details>
 <summary>"Cannot verify the developer" on first launch</summary>
@@ -66,7 +66,7 @@ Or: double-click it once, then click "Open Anyway" at the bottom of System Setti
 
 ### Linux
 
-Download an x64 package from [Releases](https://github.com/realjru/task-trace/releases/latest). Python is bundled.
+Download an x64 package from [Releases](https://github.com/realjru/hhhh/releases/latest). Python is bundled.
 
 - Ubuntu, Debian: `sudo apt install ./hhhh_<version>_amd64.deb`, then open hhhh from the application menu.
 - Other distributions: `chmod +x hhhh_*.AppImage && ./hhhh_*.AppImage`.
@@ -75,7 +75,7 @@ The tray icon needs a desktop that shows status icons (GNOME needs the AppIndica
 
 ### After installing
 
-1. Open hhhh. It lists the AI tools found on your computer; tick the ones to connect and click Install.
+1. Open hhhh. It lists the AI tools found on your computer; tick the ones to connect and click Install all.
 2. **Start a new session** in one of those tools, and it shows up in the window. A few tools need you to approve the hooks first; in Codex, run `/hooks` once.
 
 On macOS, show or hide the window from the menu bar icon or with <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>T</kbd>; drag the window to a screen edge and it tucks away, then touch that edge with the pointer and it slides out. On Linux, click the tray icon.
@@ -124,7 +124,7 @@ Connected, not yet tested:
 
 ## Connecting another tool
 
-A tool that is not in the list can be connected if it has hooks. Send the text below to the AI in that tool, replacing `my-tool` with the name you want shown, and it sets itself up.
+A tool that is not in the list can be connected if it has hooks; its cards update on their own only if it can also pass hook output to its AI. Send the text below to the AI in that tool, replacing `my-tool` with the name you want shown, and it sets itself up.
 
 <details>
 <summary>Copy this prompt</summary>
@@ -142,7 +142,7 @@ Please connect yourself (this AI tool) to hhhh, a task log running on this Mac. 
    - the turn failed with an error, if available [StopFailure]
    - the session ends, if available [SessionEnd]
 3. hhhh reads these fields when present (other spellings like sessionId or workdir also work): session_id, cwd, prompt (on UserPromptSubmit), last_assistant_message (on Stop), tool_name and tool_input (on PreToolUse). If the hook payload lacks them, write a small wrapper script that adds them and then calls the command.
-4. On UserPromptSubmit the command prints {"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"…"}}. Make sure that text reaches your context (convert the format in a wrapper if needed). It is a task card with rules for keeping it up to date; follow them in later turns.
+4. On UserPromptSubmit the command prints {"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"…"}}. If this tool can add hook output to your context, make sure that text reaches you (convert the format in a wrapper if needed). It is a task card with rules for keeping it up to date; follow them in later turns.
 5. Back up every file before changing it, change nothing unrelated, and show me the diff. Then test it: echo '{"session_id":"hhhh-test","cwd":"'"$PWD"'"}' | /usr/bin/python3 "$HOME/Library/Application Support/TaskTrace/runtime/task-trace/collector.py" --harness my-tool --format claude-code --event SessionStart  — it should print {}.
 ```
 
@@ -201,7 +201,7 @@ Right-click the card and choose "Resume Session in Terminal". On Linux, open the
 <details>
 <summary><b>How do I uninstall it?</b></summary>
 
-Use Settings → Storage → Uninstall hhhh…; it first removes the hooks from every tool. If you just delete the app, the hooks stay in each tool's config (harmlessly).
+Use Settings → Storage → Uninstall hhhh…: it removes the hooks from every tool and, on macOS, moves the app to the Trash. On Linux, then run `sudo apt remove hhhh` or delete the AppImage file yourself. If you just delete the app, the hooks stay in each tool's config (harmlessly).
 
 </details>
 

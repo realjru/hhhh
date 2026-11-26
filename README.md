@@ -8,7 +8,7 @@
 
 **同时开着好几个 Claude Code、Codex 会话时，切回任何一个，几秒钟就能想起它在干什么。**
 
-<a href="https://github.com/realjru/task-trace/releases/latest"><img src="https://img.shields.io/github/v/release/realjru/task-trace?style=flat-square&label=%E4%B8%8B%E8%BD%BD" alt="下载最新版"></a>
+<a href="https://github.com/realjru/hhhh/releases/latest"><img src="https://img.shields.io/github/v/release/realjru/hhhh?style=flat-square&label=%E4%B8%8B%E8%BD%BD" alt="下载最新版"></a>
 <img src="https://img.shields.io/badge/macOS-14%2B-111111?style=flat-square&logo=apple" alt="macOS 14+">
 <img src="https://img.shields.io/badge/Linux-x64-111111?style=flat-square&logo=linux&logoColor=white" alt="Linux x64">
 <img src="https://img.shields.io/badge/AI%20%E5%B7%A5%E5%85%B7-15%20%E4%B8%AA-6f42c1?style=flat-square" alt="接入 15 个 AI 工具">
@@ -34,7 +34,7 @@ hhhh 是一个贴在屏幕边上的小窗口，每个会话一张卡片，写着
 </div>
 
 - **状态**在列表上就能看到：进行中（AI 在跑）、已回复（AI 说完了，等你看）、等你决定（AI 在问你）、待授权（卡在权限确认）。后三个都在等你。
-- **背景、现状、下一步**各一行，不超过 32 个字。
+- **背景、现状、下一步**各一行，最多 32 个汉字或 64 个英文字母。
 - **路径**是任务经过的几个大阶段，方向变了的地方标「转向」。点开一个阶段，能看到当时每一轮你说了什么。只有两三轮的短会话没有路径。
 - 每一处都能双击修改。你改过的内容会锁定，AI 不再改写。
 - 重要的任务可以**固定**在列表最上面。「N 新」表示有你还没看的新回复。
@@ -49,7 +49,7 @@ hhhh 是一个贴在屏幕边上的小窗口，每个会话一张卡片，写着
 brew install --cask realjru/tap/hhhh
 ```
 
-也可以从 [Releases](https://github.com/realjru/task-trace/releases/latest) 下载 `hhhh-<版本>.dmg`，把 hhhh 拖进「应用程序」。
+也可以从 [Releases](https://github.com/realjru/hhhh/releases/latest) 下载 `hhhh-<版本>.dmg`，把 hhhh 拖进「应用程序」。
 
 <details>
 <summary>第一次打开时提示「无法验证开发者」</summary>
@@ -66,7 +66,7 @@ xattr -dr com.apple.quarantine /Applications/hhhh.app
 
 ### Linux
 
-从 [Releases](https://github.com/realjru/task-trace/releases/latest) 下载 x64 安装包，自带 Python，不用另装：
+从 [Releases](https://github.com/realjru/hhhh/releases/latest) 下载 x64 安装包，自带 Python，不用另装：
 
 - Ubuntu、Debian：`sudo apt install ./hhhh_<版本>_amd64.deb`，然后从应用菜单打开 hhhh。
 - 其他发行版：`chmod +x hhhh_*.AppImage && ./hhhh_*.AppImage`。
@@ -75,7 +75,7 @@ xattr -dr com.apple.quarantine /Applications/hhhh.app
 
 ### 装好以后
 
-1. 打开 hhhh。它会列出这台电脑上找到的 AI 工具，勾选要接入的，点安装。
+1. 打开 hhhh。它会列出这台电脑上找到的 AI 工具，勾选要接入的，点「全部安装」。
 2. 在这些工具里**新开一个会话**，它就出现在窗口里。个别工具要先批准 hooks，例如 Codex 要在 Codex 里运行一次 `/hooks`。
 
 macOS 上用菜单栏图标或 <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>T</kbd> 显示和隐藏窗口；把窗口拖到屏幕边缘，它会缩进去，鼠标碰到那条边再滑出来。Linux 上点托盘图标。
@@ -124,7 +124,7 @@ hooks 是各个 AI 工具自带的扩展点：你发消息、AI 回复完成时�
 
 ## 接入其他工具
 
-列表里没有的工具，只要它有 hooks，就能接进来。把下面这段话发给那个工具里的 AI，把 `my-tool` 换成你想显示的名字，它会自己完成配置。
+列表里没有的工具，只要它有 hooks，就能接进来；它还得能把 hook 的输出交给 AI，卡片才会自动更新。把下面这段话发给那个工具里的 AI，把 `my-tool` 换成你想显示的名字，它会自己完成配置。
 
 <details>
 <summary>复制这段提示词</summary>
@@ -142,7 +142,7 @@ Please connect yourself (this AI tool) to hhhh, a task log running on this Mac. 
    - the turn failed with an error, if available [StopFailure]
    - the session ends, if available [SessionEnd]
 3. hhhh reads these fields when present (other spellings like sessionId or workdir also work): session_id, cwd, prompt (on UserPromptSubmit), last_assistant_message (on Stop), tool_name and tool_input (on PreToolUse). If the hook payload lacks them, write a small wrapper script that adds them and then calls the command.
-4. On UserPromptSubmit the command prints {"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"…"}}. Make sure that text reaches your context (convert the format in a wrapper if needed). It is a task card with rules for keeping it up to date; follow them in later turns.
+4. On UserPromptSubmit the command prints {"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"…"}}. If this tool can add hook output to your context, make sure that text reaches you (convert the format in a wrapper if needed). It is a task card with rules for keeping it up to date; follow them in later turns.
 5. Back up every file before changing it, change nothing unrelated, and show me the diff. Then test it: echo '{"session_id":"hhhh-test","cwd":"'"$PWD"'"}' | /usr/bin/python3 "$HOME/Library/Application Support/TaskTrace/runtime/task-trace/collector.py" --harness my-tool --format claude-code --event SessionStart  — it should print {}.
 ```
 
@@ -201,7 +201,7 @@ Please connect yourself (this AI tool) to hhhh, a task log running on this Mac. 
 <details>
 <summary><b>怎么卸载？</b></summary>
 
-在「设置 → 存储 → 卸载 hhhh…」里卸载，它会先从所有工具中移除 hooks。直接删除应用的话，hooks 会留在各工具的配置里（不影响使用）。
+在「设置 → 存储 → 卸载 hhhh…」里卸载：它先从所有工具中移除 hooks，macOS 上再把应用移到废纸篓。Linux 上之后还要自己运行 `sudo apt remove hhhh`，或者删掉 AppImage 文件。直接删除应用的话，hooks 会留在各工具的配置里（不影响使用）。
 
 </details>
 

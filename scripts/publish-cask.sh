@@ -5,7 +5,7 @@
 #   sh scripts/publish-cask.sh v0.7.0
 set -eu
 TAG="${1:?usage: sh scripts/publish-cask.sh <release tag>}"
-REPO="${TASK_TRACE_REPO:-realjru/task-trace}"
+REPO="${TASK_TRACE_REPO:-realjru/hhhh}"
 TAP="${TASK_TRACE_TAP:-realjru/homebrew-tap}"
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/tasktrace-tap.XXXXXX")
