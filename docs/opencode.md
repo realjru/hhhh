@@ -1,6 +1,6 @@
 # OpenCode 接入
 
-Task Trace 使用一个无外部依赖的 OpenCode 本地 JavaScript 插件。它收集用户输入、回合终态和可见的最终回复，交给现有本地采集器保存；开启会话内归纳时，在模型系统上下文中加入本地记录提醒。它不会另行发起模型调用或创建会话。
+hhhh 使用一个无外部依赖的 OpenCode 本地 JavaScript 插件。它收集用户输入、回合终态和可见的最终回复，交给现有本地采集器保存；开启会话内归纳时，在模型系统上下文中加入本地记录提醒。它不会另行发起模型调用或创建会话。
 
 ## 配置
 
@@ -23,22 +23,22 @@ python3 scripts/configure-harness.py --harness opencode --scope project --projec
 python3 scripts/configure-harness.py --harness opencode --scope project --project-dir /absolute/project/path --apply
 ```
 
-默认生成 `~/.config/opencode/plugins/task-trace.js`。设置 `OPENCODE_CONFIG_DIR` 时使用该目录下的 `plugins/`；否则遵循有效绝对路径 `XDG_CONFIG_HOME` 下的 `opencode/plugins/`。项目级使用 `.opencode/plugins/task-trace.js`。不要同时在多个加载目录安装同一适配器。配置工具只写带 Task Trace 标记的插件文件，替换前备份，不修改其他 OpenCode 设置。完成后重新启动 OpenCode。
+默认生成 `~/.config/opencode/plugins/task-trace.js`。设置 `OPENCODE_CONFIG_DIR` 时使用该目录下的 `plugins/`；否则遵循有效绝对路径 `XDG_CONFIG_HOME` 下的 `opencode/plugins/`。项目级使用 `.opencode/plugins/task-trace.js`。不要同时在多个加载目录安装同一适配器。配置工具只写带 hhhh 标记的插件文件，替换前备份，不修改其他 OpenCode 设置。完成后重新启动 OpenCode。
 
 官方支持本地 `.js` / `.ts` 插件目录，并在启动时加载；自定义配置目录也会搜索插件。[插件文档](https://opencode.ai/docs/plugins/#from-local-files)、[配置目录](https://opencode.ai/docs/config/#custom-directory)、[全局路径实现](https://github.com/anomalyco/opencode/blob/dev/packages/core/src/global.ts)
 
-模板在 `plugins/task-trace/integrations/opencode-task-trace.js`。配置工具只替换 `/* TASK_TRACE_CONFIG */` 后的 JSON，把 Python 与 `collector.py` 绑定到本机路径。无需共享的 JavaScript runtime 包。调试时可用 `TASK_TRACE_COLLECTOR_PATH`、`TASK_TRACE_PYTHON` 覆盖；`TASK_TRACE_DATA_DIR` 可隔离数据。正常使用仍遵循 Task Trace 采集开关和项目范围。
+模板在 `plugins/task-trace/integrations/opencode-task-trace.js`。配置工具只替换 `/* TASK_TRACE_CONFIG */` 后的 JSON，把 Python 与 `collector.py` 绑定到本机路径。无需共享的 JavaScript runtime 包。调试时可用 `TASK_TRACE_COLLECTOR_PATH`、`TASK_TRACE_PYTHON` 覆盖；`TASK_TRACE_DATA_DIR` 可隔离数据。正常使用仍遵循 hhhh 采集开关和项目范围。
 
 ## 回合规则
 
-| OpenCode 来源 | Task Trace 行为 |
+| OpenCode 来源 | hhhh 行为 |
 | --- | --- |
 | `chat.message` | 使用真实 `sessionID` 和用户消息 ID，创建本轮输入记录 |
 | `message.updated` | 记录真实消息身份；缺少 `chat.message` 时，在终态补读对应用户输入 |
 | `session.idle` / 空闲 `session.status` | 只读该会话消息，用 assistant 的 `parentID` 关联用户回合，保存最终可见文本 |
 | `session.error` / assistant error | 标记失败或中断，不误报成功 |
 | 子会话的 `parentID` | 保留真实子 `session_id`，同时传父 `parent_session_id` 与子 `agent_id` |
-| `session.deleted` | 记录主会话结束，不删除已经采集的 Task Trace 数据 |
+| `session.deleted` | 记录主会话结束，不删除已经采集的 hhhh 数据 |
 | `experimental.chat.system.transform` | 在原系统提示数组后追加当前会话归纳提醒；遵守采集范围、AI 开关与归纳模式，跳过子会话 |
 
 已观察会话的真实 `info.title` 作为 `session_title` 保存，可供“原会话标题”显示模式使用。系统上下文 hook 不制造用户消息或完成事件；当前 AI 自行使用统一 prepare/submit 契约归纳。该 hook 属于实验接口，已核对公开 `@opencode-ai/plugin` 1.19.4 类型，未来宿主升级需要复核。
@@ -59,7 +59,7 @@ node --test plugins/task-trace/tests/opencode-plugin.test.mjs
 
 此适配器已完成上述自动化验证，尚未在本机真实 OpenCode 会话实测。核对文档日期：2026-10-24。未来 OpenCode 的 API 改动可能需要更新适配器。
 
-插件捕获可见文本，不复制文件附件。SDK 读取或本地保存失败会写不含对话内容的警告，保留内存中的待处理回合供后续空闲事件重试；插件进程在失败期间退出时，不承诺补全尚未送达采集器的回复。成功进入采集器的事件由持久化队列保护。删除生成的 Task Trace 插件文件并重新启动 OpenCode 可停止此接入，本地既有记录仍保留。
+插件捕获可见文本，不复制文件附件。SDK 读取或本地保存失败会写不含对话内容的警告，保留内存中的待处理回合供后续空闲事件重试；插件进程在失败期间退出时，不承诺补全尚未送达采集器的回复。成功进入采集器的事件由持久化队列保护。删除生成的 hhhh 插件文件并重新启动 OpenCode 可停止此接入，本地既有记录仍保留。
 
 ## 通用协议
 

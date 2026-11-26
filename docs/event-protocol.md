@@ -1,6 +1,6 @@
 # 通用事件接入
 
-Task Trace 将“哪个工具”与“该工具的事件格式”分开处理。`--harness` 是稳定的工具标识，`--format` 选择输入适配器；自定义工具可使用 `generic`，无需修改任务存储或界面。
+hhhh 将“哪个工具”与“该工具的事件格式”分开处理。`--harness` 是稳定的工具标识，`--format` 选择输入适配器；自定义工具可使用 `generic`，无需修改任务存储或界面。
 
 ```sh
 python3 /path/to/task-trace/collector.py --harness my-agent --format generic

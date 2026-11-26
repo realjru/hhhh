@@ -19,8 +19,8 @@ AI 工具的 hooks ──▶ hook-spool/（事件队列） ──▶ 后台服�
 ## 生命周期
 
 - 应用启动时检查 `127.0.0.1:62679/api/health`：
-  - 已有同一构建的 Task Trace 服务在运行，就复用它；
-  - 端口上是旧构建的 Task Trace 服务（`BUILD` 编号不同），就换成新的；
+  - 已有同一构建的 hhhh 服务在运行，就复用它；
+  - 端口上是旧构建的 hhhh 服务（`BUILD` 编号不同），就换成新的；
   - 端口被别的程序占着，就显示错误，不会结束那个程序。
 - 退出应用时，只关闭它自己启动的服务。
 - 服务启动时把插件文件同步到 `runtime/task-trace/`，内容变化才复制。
@@ -38,14 +38,14 @@ AI 工具的 hooks ──▶ hook-spool/（事件队列） ──▶ 后台服�
 | `…/runtime/task-trace/` | hooks 实际运行的程序副本 |
 | `…/backups/` | 升级改动数据库结构前的完整备份 |
 | `~/Library/Logs/TaskTrace/desktop-backend.log` | 应用启动的后台服务日志 |
-| `~/Applications/Task Trace Backups/` | `install-desktop.sh` 替换前保留的旧版应用 |
+| `~/Applications/hhhh Backups/` | `install-desktop.sh` 替换前保留的旧版应用 |
 
 环境变量 `TASK_TRACE_DATA_DIR` 可以换数据目录。注意采集器和服务必须指向同一个目录，否则界面看不到另一处的记录。
 
 ## 构建、安装与打包
 
 ```sh
-sh scripts/build-desktop.sh               # 构建到 .runtime/desktop/Task Trace.app（本机架构）
+sh scripts/build-desktop.sh               # 构建到 .runtime/desktop/hhhh.app（本机架构）
 sh scripts/build-desktop.sh --universal   # Apple 芯片 + Intel
 sh scripts/install-desktop.sh             # 构建并安装到 ~/Applications，旧版先备份
 sh scripts/install-desktop.sh --skip-build
