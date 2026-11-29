@@ -236,7 +236,7 @@ RESUME = {
 }
 
 
-def jump_target(harness, session_id, cwd, origin=None, codex_app=None):
+def jump_target(harness, session_id, cwd, origin=None, codex_app=None, language=""):
     """Reopen the session in a terminal (session granularity: no host links to a single message), or None."""
     template = RESUME.get(harness)
     if not session_id or not template:
@@ -248,6 +248,7 @@ def jump_target(harness, session_id, cwd, origin=None, codex_app=None):
     if program == template[0] and not shutil.which(program):
         return None
     command = [program] + [part.replace("{id}", session_id) for part in template[1:]]
-    return {"granularity": "session", "label": "在终端中恢复会话", "command": _in_folder(cwd, command)}
+    label = "Resume Session in Terminal" if language == "en" else "在终端中恢复会话"
+    return {"granularity": "session", "label": label, "command": _in_folder(cwd, command)}
 
 

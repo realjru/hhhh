@@ -50,7 +50,7 @@ class Companion:
         self.importer = Importer(self.events, home=os.environ.get("TASK_TRACE_HOME") or None)
         self._harnesses = None
 
-    def enrich(self, task, runtime=None, summaries=None, title_mode=None):
+    def enrich(self, task, runtime=None, summaries=None, title_mode=None, language=None):
         runtime = self.events.task_runtime() if runtime is None else runtime
         summaries = self.summaries.state() if summaries is None else summaries
         enriched = {**task, "runtime_state": "idle", "summary_state": "not_summarized",
@@ -61,12 +61,16 @@ class Companion:
         enriched["capture_visibility"] = captured
         enriched["automated"] = captured == "automated"
         enriched["hidden"] = choice == "hidden" or (choice == "auto" and captured in ("automated", "empty", "scratch", "archived"))
-        if title_mode is None:
-            title_mode = read_settings(self.store.data_dir)["ai"]["title_mode"]
+        if title_mode is None or language is None:
+            ai = read_settings(self.store.data_dir)["ai"]
+            if title_mode is None:
+                title_mode = ai["title_mode"]
+            if language is None:
+                language = ai.get("language", "")
         enriched = display_title(enriched, title_mode)
         if task["id"] in runtime:
             enriched["jump"] = capabilities.jump_target(enriched.get("harness"), enriched.get("session_id") or enriched.get("thread_id"),
-                                                        enriched.get("cwd"), enriched.get("origin"))
+                                                        enriched.get("cwd"), enriched.get("origin"), language=language)
         return enriched
 
     def harnesses(self, runtime=None, tasks=None):
@@ -100,7 +104,8 @@ class Companion:
         settings = read_settings(self.store.data_dir)
         runtime, summaries = self.events.task_runtime(), self.summaries.state()
         mode = settings["ai"]["title_mode"]
-        tasks = [self.enrich(t, runtime, summaries, mode) for t in self.store.task_list()["tasks"]]
+        language = settings["ai"].get("language", "")
+        tasks = [self.enrich(t, runtime, summaries, mode, language) for t in self.store.task_list()["tasks"]]
         states = list(summaries.values())
         data = {"tasks": tasks, "harnesses": self.harnesses(runtime, tasks),
                 "capture": {**settings["capture"], **self.events.stats(), **self.hooks,
@@ -123,8 +128,9 @@ class Companion:
             if content.get("task"):
                 content["task"] = self.enrich(content["task"])
             if "tasks" in content:
+                ai = read_settings(self.store.data_dir)["ai"]
                 runtime, summaries = self.events.task_runtime(), self.summaries.state()
-                content["tasks"] = [self.enrich(t, runtime, summaries) for t in content["tasks"]]
+                content["tasks"] = [self.enrich(t, runtime, summaries, ai["title_mode"], ai.get("language", "")) for t in content["tasks"]]
             result["content"] = [{"type": "text", "text": json.dumps(content, ensure_ascii=False)}]
         return result
 
@@ -233,7 +239,7 @@ class Companion:
             if not found or not found["detected"]:
                 raise ValueError(self._say(
                     "本机没有找到 %s，未能启用。安装后点「重新检测」再试。" % spec["label"],
-                    "%s was not found on this Mac, so it was not enabled. Install it, then choose Detect again." % spec["label"]))
+                    "%s was not found on this computer, so it was not enabled. Install it, then choose Detect again." % spec["label"]))
             target = runtime_copy.sync(self.store.data_dir)
             try:
                 result = configure(destination, harness, apply=True,

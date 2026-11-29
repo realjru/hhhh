@@ -56,6 +56,7 @@ function relative(v) {
 const day = (v) => { const d = date(v); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const short = (v) => { const d = date(v); return `${d.getMonth() + 1}-${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const activity = (t) => t.last_event_at || t.updated_at;
+const jumpLabel = (j) => (j?.granularity === "session" ? L("在终端中恢复会话", "Resume Session in Terminal") : j?.label || "");
 const copy = async (text, mark) => { await navigator.clipboard.writeText(text); S.copied = mark; render(); };
 
 // One status per card, most urgent first.
@@ -193,7 +194,7 @@ function detail(row) {
   html += trace(t, row);
   html += `<div class="actionsbar">
       <button class="icon" data-act="addNote" data-tip="${L("添加便签", "Add note")}">✎</button>
-      ${t.jump ? `<button class="icon" data-act="openSession" data-tip="${esc(t.jump.label)}">${t.jump.url ? "↗" : "▶︎"}</button>` : ""}
+      ${t.jump ? `<button class="icon" data-act="openSession" data-tip="${esc(jumpLabel(t.jump))}">${t.jump.url ? "↗" : "▶︎"}</button>` : ""}
       ${t.jump?.command ? `<button class="icon" data-act="copyCommand" data-tip="${S.copied === t.id ? L("已复制", "Copied") : L("复制恢复命令", "Copy resume command")}">${S.copied === t.id ? "✓" : "⧉"}</button>` : ""}
       <span class="grow"></span><button class="icon" data-act="collapse" data-tip="${L("收起", "Collapse")}">⌃</button></div>`;
   return html + "</div>";
@@ -387,7 +388,7 @@ $("#list").addEventListener("contextmenu", (ev) => {
   menu(ev.clientX, ev.clientY, [
     { label: summary.pinned ? L("取消固定", "Unpin") : L("固定", "Pin"), run: () => run(() => call("task_pin", { task_id: id, pinned: !summary.pinned })) },
     { label: L("修改名称", "Rename"), run: () => { S.drafts["title:" + id] = summary.title; renderList(); } },
-    ...(summary.jump ? [{ label: summary.jump.label, run: () => run(() => api("POST", "/api/open", { task_id: id })) }] : []),
+    ...(summary.jump ? [{ label: jumpLabel(summary.jump), run: () => run(() => api("POST", "/api/open", { task_id: id })) }] : []),
     { label: L("添加便签", "Add note"), run: async () => { if (!S.open.has(id)) await toggleTask(id); S.drafts["notes:" + id] = S.details[id]?.notes || ""; renderList(); } },
     "-", { label: summary.hidden ? L("在列表中显示", "Show in list") : L("隐藏", "Hide"), run: () => run(() => call("task_set_visibility", { task_id: id, visibility: summary.hidden ? "shown" : "hidden" })) },
     { label: L("删除卡片…", "Delete card…"), danger: true, run: () => confirmDelete(L(`删除「${summary.title}」？`, `Delete “${summary.title}”?`),

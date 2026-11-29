@@ -70,22 +70,21 @@ try:
         subprocess.run(["/usr/bin/lipo", "-create", *slices, "-output", str(executable)], check=True)
         for path in slices:
             os.unlink(path)
-    runtime_files = ["companion.py", "codex_bridge.py", "collector.py", "events.py", "harnesses.py",
-                     "mainstream_adapters.py", "hook_context.py", "titles.py", "heuristics.py",
-                     "summary_contract.py", "summary_bridge.py", "prompts/trace-summary.md",
-                     "prompts/checkpoint-brief.md", "checkpoint.py", "importers.py", "origins.py",
-                     "capabilities.py", "background.py", "trace_checkpoint.py",
-                     "harness_config.py", "runtime.py", "checkpoint_command.py", "extra_harnesses.py", "gates.py", "portable.py",
-                     "integrations/opencode-task-trace.js", "integrations/amp-task-trace.ts",
-                     "server.py", "settings.py", "store.py", "summarizer.py",
-                     "public/companion.html", "assets/icon.svg"]
-    for relative in runtime_files:
-        source = root / "plugins/task-trace" / relative
-        if not source.is_file():
-            raise SystemExit("缺少后端运行文件：" + str(source))
-        destination = backend / relative
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, destination)
+    plugin = root / "plugins/task-trace"
+    sys.path.insert(0, str(plugin))
+    from runtime import INCLUDE  # The same file set as cross/prepare.py and the hooks' runtime copy.
+    patterns = (*INCLUDE, "public/companion.html", "assets/icon.svg")
+    copied = 0
+    for pattern in patterns:
+        for source in sorted(plugin.glob(pattern)):
+            if not source.is_file() or "__pycache__" in source.parts:
+                continue
+            destination = backend / source.relative_to(plugin)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
+            copied += 1
+    if not copied:
+        raise SystemExit("缺少后端运行文件：" + str(plugin))
     # A build id, so the app can tell a service left over from an older build.
     import uuid
     (backend / "BUILD").write_text(uuid.uuid4().hex + "\n")

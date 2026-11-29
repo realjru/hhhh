@@ -641,7 +641,7 @@ struct TaskTraceRootView: View {
                               "This session comes from the tool's history. Turn the tool on in Settings → AI tools; new sessions then update on their own"))
             }
             if !task.summary.isEmpty || isEditing(.summary, taskID: task.id) {
-                labeled("scope", color: .primary, help: L("背景", "Background"), fix: (task, "summary")) { editableText(.summary, task: task) }
+                labeled("scope", color: .primary, help: L("背景", "Goal"), fix: (task, "summary")) { editableText(.summary, task: task) }
             }
             if !task.status.isEmpty || isEditing(.status, taskID: task.id) {
                 labeled("flag", color: .primary, help: L("现状", "Status"), fix: (task, "status")) { editableText(.status, task: task) }
@@ -1664,8 +1664,8 @@ private enum TraceEditableField: String, CaseIterable {
     var label: String {
         switch self {
         case .title: return L("名称", "Name")
-        case .summary: return L("背景", "Background")
-        case .status: return L("进展", "Status")
+        case .summary: return L("背景", "Goal")
+        case .status: return L("现状", "Status")
         case .nextStep: return L("下一步", "Next step")
         case .notes: return L("便签", "Note")
         }
@@ -1683,8 +1683,8 @@ private enum TraceEditableField: String, CaseIterable {
 
 private func fieldLabel(_ field: String) -> String {
     switch field {
-    case "summary": return L("背景", "Background")
-    case "status": return L("进展", "Status")
+    case "summary": return L("背景", "Goal")
+    case "status": return L("现状", "Status")
     case "next_step": return L("下一步", "Next step")
     default: return field
     }

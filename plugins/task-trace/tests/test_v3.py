@@ -537,9 +537,20 @@ class JumpTests(unittest.TestCase):
             for harness, command in expected.items():
                 other = capabilities.jump_target(harness, "t-1", "/p", "interactive", codex_app=True)
                 self.assertEqual(other, {"granularity": "session", "label": "在终端中恢复会话", "command": "cd /p && " + command}, harness)
+                other_en = capabilities.jump_target(harness, "t-1", "/p", "interactive", codex_app=True, language="en")
+                self.assertEqual(other_en, {"granularity": "session", "label": "Resume Session in Terminal", "command": "cd /p && " + command}, harness)
             for harness in ("gemini-cli", "cursor", "kiro", "devin", "trae", "cline", "copilot"):
                 self.assertIsNone(capabilities.jump_target(harness, "s", "/p"), harness)
             companion = Companion(directory, hook_inspector=lambda **_: {})
+            from settings import update_settings
+            update_settings({"ai": {"language": "en"}}, directory)
+            companion.events.enqueue({"hook_event_name": "UserPromptSubmit", "harness": "codex", "session_id": "s-en",
+                                      "cwd": "/p", "prompt": "check jump label"})
+            companion.drain()
+            en_task = next(t for t in companion.state()["tasks"] if t.get("session_id") == "s-en")
+            self.assertEqual(en_task["jump"]["label"], "Resume Session in Terminal")
+            en_detail = companion.call({"name": "task_get", "arguments": {"task_id": en_task["id"]}})["structuredContent"]["task"]
+            self.assertEqual(en_detail["jump"]["label"], "Resume Session in Terminal")
             task = companion.store.task_create("x")["task"]
             if sys.platform == "darwin":
                 with mock.patch.object(Companion, "enrich", return_value=dict(task, jump=target)), \
