@@ -6,7 +6,7 @@
 
 **H**ooks-based **H**uman **H**arness **H**UD
 
-**When several Claude Code or Codex sessions are running at once, switch back to any of them and know where it stands in seconds.**
+**A lightweight tool that auto-summarizes task cards. When AI runs multiple tasks in parallel, it helps you quickly recall each session's context.**
 
 <a href="https://github.com/realjru/hhhh/releases/latest"><img src="https://img.shields.io/github/v/release/realjru/hhhh?style=flat-square&label=download" alt="Download the latest release"></a>
 <img src="https://img.shields.io/badge/macOS-14%2B-111111?style=flat-square&logo=apple" alt="macOS 14+">
@@ -21,11 +21,9 @@
 
 ## What it solves
 
-With AI doing the work, you tend to have several sessions open at once: one writing code, one building a slide deck, one drafting an article. While the AI is busy you look elsewhere, and when you switch back you have to scroll the chat to remember what the session is for, how far it got, and whether it is waiting for you.
+Working with AI often means running several sessions in parallel—AI executes concurrently, while human attention is finite. For developers, as tasks pile up, frequent context switching drains a lot of focus.
 
-hhhh is a small window docked to the edge of your screen, with one card per session that says those three things. The AI in that session keeps its own card up to date; you take no notes.
-
-The cost: it adds hooks to your AI tools' config (backed up first, removable in one click), and sessions use some extra tokens. Details are in the [FAQ](#faq).
+hhhh is a lightweight window that automatically maintains a task card for each session—recording its **goal, status, expected next step**, and key execution path, while marking each task's state.
 
 ## One card
 
@@ -33,11 +31,10 @@ The cost: it adds hooks to your AI tools' config (backed up first, removable in 
 <img src="docs/images/card-parts-en.png" width="640" alt="The six parts of a card: name, state, goal, status, next step, path">
 </div>
 
-- The **state** shows in the list: Working (the AI is running), New reply (it finished; your turn to read), Needs answer (it is asking you), Your call (the next step is yours), Needs approval (stuck on a permission prompt). The last four are waiting for you.
-- **Goal, status and next step** are one line each, at most 64 Latin characters or 32 Chinese ones.
-- The **path** is the few major stages the task went through, with a "Pivot" where the direction changed. Open a stage to see what you said in each of its turns. A short session of two or three turns has no path.
-- Double-click the name, goal, status, next step or a stage of the path to edit it. What you edit is locked, and the AI no longer rewrites it.
-- **Pin** important tasks to the top of the list. "N new" means replies you have not looked at.
+- **State**: the list shows Working, New reply / Replied, Needs answer, Your call, Needs approval, Failed, and more.
+- **Goal, status, next step**: the core context of the task.
+- **Path**: long sessions are distilled into major stages, with a "Pivot" where the direction changed.
+- **Pin** important tasks to the top of the list.
 
 ## Install
 
@@ -69,14 +66,14 @@ Or: double-click it once, then click "Open Anyway" at the bottom of System Setti
 Download an x64 package from [Releases](https://github.com/realjru/hhhh/releases/latest). Python is bundled.
 
 - Ubuntu, Debian: `sudo apt install ./hhhh_<version>_amd64.deb`, then open hhhh from the application menu.
-- Other distributions: `chmod +x hhhh_*.AppImage && ./hhhh_*.AppImage`.
+- Other distributions: `chmod +x hhhh_<version>_amd64.AppImage && ./hhhh_<version>_amd64.AppImage`.
 
-The tray icon needs a desktop that shows status icons (GNOME needs the AppIndicator extension). The Linux app has no global shortcut or edge docking; its data lives in `~/.local/share/tasktrace`.
+The tray icon needs a desktop that shows status icons (GNOME needs the AppIndicator extension). The Linux app has no global shortcut or edge docking.
 
 ### After installing
 
 1. Open hhhh. It lists the AI tools found on your computer; tick the ones to connect and click Install all.
-2. **Start a new session** in one of those tools, and it shows up in the window. A few tools need you to approve the hooks first; in Codex, run `/hooks` once.
+2. **Start a new session** in one of those tools so the AI maintains its card (existing local history for Codex, Claude Code, and Gemini CLI is listed read-only on startup, without AI-written cards). A few tools need you to approve the hooks first; in Codex, run `/hooks` once.
 
 On macOS, show or hide the window from the menu bar icon or with <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>T</kbd>; turn on "Hide at Screen Edge" in the toolbar, drag the window to the left, right or top edge of the screen and it tucks away, then touch that edge with the pointer and it slides out. On Linux, use Show / Hide in the tray menu.
 
@@ -89,12 +86,12 @@ flowchart LR
     C --> D["When the task moves on,<br>it submits a new card"]
     D --> E{"hhhh checks it"}
     E -- passes --> F["Card updated"]
-    E -- sent back --> C
+    E -- sent back --> D
 ```
 
 Hooks are extension points built into each AI tool: when you send a message and when the AI finishes a reply, the tool runs an hhhh command.
 
-- The AI doing the work writes the card as it goes; hhhh itself calls no model.
+- The AI in the active session updates the card via hooks; hhhh itself calls no model and requires no API key.
 - The AI updates the card only when the direction, overall progress or next step changes; hhhh sends back text that is too long or written as a list.
 - Data stays on your computer, and hhhh makes no network requests. The card travels only with your message to the AI tool you are using.
 - The hooks keep working while hhhh is closed, so no card falls behind; a hook that fails lets everything through, so your AI tools are unaffected.
@@ -115,7 +112,7 @@ Tested and working:
 
 Connected, not yet tested:
 
-- Cline
+- Cline (VS Code)
 - Cursor
 - Devin
 - Kiro
@@ -127,7 +124,7 @@ Connected, not yet tested:
 A tool that is not in the list can be connected if it has hooks; its cards update on their own only if it can also pass hook output to its AI. Send the text below to the AI in that tool, replacing `my-tool` with a lowercase name of your choice (a letter first, then letters, digits, `-` or `_`), and it sets itself up.
 
 <details>
-<summary>Copy this prompt</summary>
+<summary>Copy this prompt (macOS; on Linux, generate it under Settings → AI tools → Add another tool…)</summary>
 
 ```text
 Please connect yourself (this AI tool) to hhhh, a task log running on this Mac. Use the tool id "my-tool".
@@ -158,7 +155,7 @@ hhhh can also generate this text under Settings → AI tools → Add another too
 <summary><b>The card never updates.</b></summary>
 
 1. Hooks only take effect in sessions **started after** they were installed.
-2. Open Settings → AI tools and look at the tool's tag: for "Needs repair", click "Repair"; for "Not enabled", approve the hooks in the tool as prompted (in Codex, run `/hooks` once).
+2. Open Settings → AI tools and look at the tool's tag: for "Needs repair", click "Repair"; for "Not enabled", "Disabled", or "Enable in Trae", hover the tag for the reason and enable or approve hooks in that tool (in Codex, run `/hooks` once).
 3. Make sure "Update task cards" in Settings is on.
 
 </details>

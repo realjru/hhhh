@@ -6,7 +6,7 @@
 
 **H**ooks-based **H**uman **H**arness **H**UD
 
-**同时开着好几个 Claude Code、Codex 会话时，切回任何一个，几秒钟就能想起它在干什么。**
+**一个自动生成任务摘要的轻量工具。在 AI 同时执行多个任务时，帮助你快速回想起任务上下文。**
 
 <a href="https://github.com/realjru/hhhh/releases/latest"><img src="https://img.shields.io/github/v/release/realjru/hhhh?style=flat-square&label=%E4%B8%8B%E8%BD%BD" alt="下载最新版"></a>
 <img src="https://img.shields.io/badge/macOS-14%2B-111111?style=flat-square&logo=apple" alt="macOS 14+">
@@ -21,11 +21,9 @@
 
 ## 它解决什么
 
-用 AI 干活，常常同时开着好几个会话：一个在写代码，一个在做 PPT，一个在写文章。AI 忙的时候你去看别的，等切回来，得先翻聊天记录才想得起这个会话是干什么的、做到哪了、是不是在等你。
+用 AI 干活，常常需要同时并行跑多个会话——AI 可以并发执行，但人的注意力却有限。对开发者而言，任务一多，频繁切换上下文会消耗大量精力。
 
-hhhh 是一个贴在屏幕边上的小窗口，每个会话一张卡片，写着这三件事。卡片由那个会话里的 AI 自己更新，你不用记笔记。
-
-代价：要往你的 AI 工具配置里加 hooks（改前备份，可以一键移除），会话里会多用一些 token。细节见[常见问题](#常见问题)。
+hhhh 是一个轻量窗口，为每个会话自动维护一张任务卡，记录该会话的**背景、现状、下一步动作预期**以及关键执行路径，还会标记每个任务的状态。
 
 ## 一张卡片
 
@@ -33,11 +31,10 @@ hhhh 是一个贴在屏幕边上的小窗口，每个会话一张卡片，写着
 <img src="docs/images/card-parts-zh.png" width="640" alt="卡片的六个部分：名称、状态、背景、现状、下一步、路径">
 </div>
 
-- **状态**在列表上就能看到：进行中（AI 在跑）、新回复（AI 说完了，等你看）、待回答（AI 在问你）、等你决定（下一步该你）、待授权（卡在权限确认）。后四个都在等你。
-- **背景、现状、下一步**各一行，最多 32 个汉字或 64 个英文字母。
-- **路径**是任务经过的几个大阶段，方向变了的地方标「转向」。点开一个阶段，能看到当时每一轮你说了什么。只有两三轮的短会话没有路径。
-- 名称、背景、现状、下一步和路径里的阶段都能双击修改。你改过的内容会锁定，AI 不再改写。
-- 重要的任务可以**固定**在列表最上面。「N 新」表示有你还没看的新回复。
+- **状态**：列表上区分进行中、新回复 / 已回复、待回答、等你决定、待授权和出错等状态。
+- **背景、现状、下一步**：该任务的主要上下文。
+- **路径**：长会话自动提炼关键阶段，中途改变方向时标出「转向」。
+- 重要的任务可以**固定**在列表最上面。
 
 ## 安装
 
@@ -69,14 +66,14 @@ xattr -dr com.apple.quarantine /Applications/hhhh.app
 从 [Releases](https://github.com/realjru/hhhh/releases/latest) 下载 x64 安装包，自带 Python，不用另装：
 
 - Ubuntu、Debian：`sudo apt install ./hhhh_<版本>_amd64.deb`，然后从应用菜单打开 hhhh。
-- 其他发行版：`chmod +x hhhh_*.AppImage && ./hhhh_*.AppImage`。
+- 其他发行版：`chmod +x hhhh_<版本>_amd64.AppImage && ./hhhh_<版本>_amd64.AppImage`。
 
-托盘图标需要桌面支持状态栏图标（GNOME 要装 AppIndicator 扩展）。Linux 版没有全局快捷键和贴边隐藏；数据在 `~/.local/share/tasktrace`。
+托盘图标需要桌面支持状态栏图标（GNOME 要装 AppIndicator 扩展）。Linux 版没有全局快捷键和贴边隐藏。
 
 ### 装好以后
 
 1. 打开 hhhh。它会列出这台电脑上找到的 AI 工具，勾选要接入的，点「全部安装」。
-2. 在这些工具里**新开一个会话**，它就出现在窗口里。个别工具要先批准 hooks，例如 Codex 要在 Codex 里运行一次 `/hooks`。
+2. 在这些工具里**新开一个会话**，AI 就会自动维护它的任务卡（Codex、Claude Code、Gemini CLI 原本的本地历史会话会自动只读列出，但只有新会话会由 AI 写卡片）。个别工具需先批准 hooks，例如 Codex 要运行一次 `/hooks`。
 
 macOS 上用菜单栏图标或 <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>T</kbd> 显示和隐藏窗口；打开工具栏上的「贴边自动隐藏」后，把窗口拖到屏幕左、右或上边缘，它会缩进去，鼠标碰到那条边再滑出来。Linux 上用托盘菜单里的「显示 / 隐藏」。
 
@@ -89,12 +86,12 @@ flowchart LR
     C --> D["任务有进展时<br>提交新卡片"]
     D --> E{"hhhh 校验"}
     E -- 通过 --> F["卡片更新"]
-    E -- 退回 --> C
+    E -- 退回重写 --> D
 ```
 
 hooks 是各个 AI 工具自带的扩展点：你发消息、AI 回复完成时，工具会运行 hhhh 的一条命令。
 
-- 卡片由正在干活的那个 AI 顺手写，hhhh 自己不调用任何模型。
+- 卡片由当前会话里的 AI 借 hooks 顺手更新，hhhh 自身不调用任何模型，也无需配置 API Key。
 - AI 只在大方向、整体进度或下一步变了时才更新卡片；太长或写成清单的内容，hhhh 会退回让它重写。
 - 数据存在本机，hhhh 不联网。卡片只随你的消息发给你正在用的那个 AI 工具。
 - hhhh 没开时 hooks 照常工作，卡片不会落下；hooks 出错时直接放行，不影响 AI 工具。
@@ -115,7 +112,7 @@ hooks 是各个 AI 工具自带的扩展点：你发消息、AI 回复完成时�
 
 已接入，尚未实测：
 
-- Cline
+- Cline (VS Code)
 - Cursor
 - Devin
 - Kiro
@@ -127,7 +124,7 @@ hooks 是各个 AI 工具自带的扩展点：你发消息、AI 回复完成时�
 列表里没有的工具，只要它有 hooks，就能接进来；它还得能把 hook 的输出交给 AI，卡片才会自动更新。把下面这段话发给那个工具里的 AI，把 `my-tool` 换成一个小写英文名（字母开头，可以带数字、`-`、`_`），它会自己完成配置。
 
 <details>
-<summary>复制这段提示词</summary>
+<summary>复制这段提示词（macOS；Linux 请在「设置 → AI 工具 → 添加其他工具…」生成）</summary>
 
 ```text
 Please connect yourself (this AI tool) to hhhh, a task log running on this Mac. Use the tool id "my-tool".
@@ -158,7 +155,7 @@ Please connect yourself (this AI tool) to hhhh, a task log running on this Mac. 
 <summary><b>卡片一直没有更新？</b></summary>
 
 1. hooks 只对装好之后**新开的**会话生效。
-2. 打开「设置 → AI 工具」看这个工具的标签：「需要修复」就点「修复」；「待启用」按提示去工具里批准（Codex 要在 Codex 里运行一次 `/hooks`）。
+2. 打开「设置 → AI 工具」看这个工具的标签：「需要修复」就点「修复」；「待启用」「已停用」或「需在 Trae 中启用」可把鼠标悬停在标签上看原因，按提示去工具里开启或批准（Codex 要在 Codex 里运行一次 `/hooks`）。
 3. 确认「设置」里的「启用任务卡更新」是打开的。
 
 </details>

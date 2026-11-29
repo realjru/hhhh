@@ -41,7 +41,7 @@ cask "hhhh" do
 
   url "${URL_BASE:-https://example.invalid/replace-with-release-url}/$NAME.dmg"
   name "hhhh"
-  desc "Local task cards for AI coding sessions across tools"
+  desc "Lightweight task cards summarizing context and status across AI sessions"
   homepage "${URL_BASE%/releases/download/*}"
 
   depends_on macos: :sonoma

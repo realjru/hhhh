@@ -20,7 +20,7 @@
       "resources/python/": "python/",
       "resources/bin/": "bin/"
     },
-    "shortDescription": "Local task cards for AI coding sessions",
+    "shortDescription": "Lightweight task cards summarizing context and status across AI sessions",
     "longDescription": "hhhh lists your AI coding sessions across tools and lets each session's AI keep a short task card: goal, status, next step, decisions and path."
   }
 }
