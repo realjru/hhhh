@@ -97,7 +97,7 @@ class CompanionTests(unittest.TestCase):
         self.assertEqual(self.request('/api/settings', [1])[0],400)
 
     def test_external_page_and_health_are_real(self):
-        self.assertEqual(self.request('/api/health')[1]['version'],'0.7.0')
+        self.assertEqual(self.request('/api/health')[1]['version'],'0.7.1')
         self.assertIn('<title>任务脉络</title>'.encode(),self.request('/')[1])
         self.assertEqual(self.request('/../settings.json')[0],404)
         state=self.request('/api/state')[1]

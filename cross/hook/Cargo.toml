@@ -1,6 +1,6 @@
 [package]
 name = "tasktrace-hook"
-version = "0.7.0"
+version = "0.7.1"
 edition = "2021"
 description = "Fail-open launcher for Task Trace hooks (Windows/Linux)"
 

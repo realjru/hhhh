@@ -20,7 +20,7 @@ final class BackendSupervisor: ObservableObject {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200,
                   let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
-            guard object["service"] as? String == "task-trace", object["version"] as? String == "0.7.0" else { return false }
+            guard object["service"] as? String == "task-trace", object["version"] as? String == "0.7.1" else { return false }
             // A service left running by an older build of this app (after a crash or forced quit)
             // would keep serving old logic: stop it, and start this build's own.
             if let mine = bundledBuild, (object["build"] as? String ?? "") != mine,
@@ -456,7 +456,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     @objc private func showAbout() {
         let alert = NSAlert()
         alert.messageText = L("hhhh", "hhhh")
-        alert.informativeText = L("原生桌面组件 0.7.0\n\n点击任务查看详情，图钉把任务固定在顶部；窗口顶部图钉让窗口保持在最前。\nControl–Option–T：显示或隐藏\n\n任务数据保存在本机。归纳方式可在设置中选择。", "Native desktop widget 0.7.0\n\nClick a task for details; the pin keeps a task at the top, the window pin keeps the window in front.\nControl–Option–T: show or hide\n\nTask data stays on this Mac.")
+        alert.informativeText = L("原生桌面组件 0.7.1\n\n点击任务查看详情，图钉把任务固定在顶部；窗口顶部图钉让窗口保持在最前。\nControl–Option–T：显示或隐藏\n\n任务数据保存在本机。归纳方式可在设置中选择。", "Native desktop widget 0.7.1\n\nClick a task for details; the pin keeps a task at the top, the window pin keeps the window in front.\nControl–Option–T: show or hide\n\nTask data stays on this Mac.")
             + (shortcutRegistered ? "" : L("\n\n快捷键注册失败，可能已被其他应用占用；可使用菜单栏唤起。", "\n\nThe shortcut could not be registered (another app may use it); use the menu bar instead."))
         alert.addButton(withTitle: L("好", "OK"))
         alert.runModal()

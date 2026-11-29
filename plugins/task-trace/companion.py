@@ -27,7 +27,7 @@ from store import Store
 from summarizer import SummaryEngine, run_codex_summary
 from titles import display_title, refresh_codex_titles
 
-VERSION = "0.7.0"
+VERSION = "0.7.1"
 try:  # Written by the app build; absent when run from the source folder.
     BUILD = (Path(__file__).with_name("BUILD")).read_text().strip()
 except OSError:
