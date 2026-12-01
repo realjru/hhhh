@@ -49,7 +49,7 @@ sh scripts/build-desktop.sh               # 构建到 .runtime/desktop/hhhh.app�
 sh scripts/build-desktop.sh --universal   # Apple 芯片 + Intel
 sh scripts/install-desktop.sh             # 构建并安装到 ~/Applications，旧版先备份
 sh scripts/install-desktop.sh --skip-build
-sh scripts/package-release.sh --url-base https://github.com/realjru/hhhh/releases/download/v<版本>
+sh scripts/package-release.sh --url-base https://github.com/realjru/task-trace/releases/download/v<版本>
 ```
 
 - 构建直接用 `swiftc` 编译 `desktop/Sources/TaskTraceDesktop/*.swift`，部署目标 macOS 14，不下载任何依赖。

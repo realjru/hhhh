@@ -8,7 +8,7 @@
 
 **一个自动生成任务摘要的轻量工具。在 AI 同时执行多个任务时，帮助你快速回想起任务上下文。**
 
-<a href="https://github.com/realjru/hhhh/releases/latest"><img src="https://img.shields.io/github/v/release/realjru/hhhh?style=flat-square&label=%E4%B8%8B%E8%BD%BD" alt="下载最新版"></a>
+<a href="https://github.com/realjru/task-trace/releases/latest"><img src="https://img.shields.io/github/v/release/realjru/task-trace?style=flat-square&label=%E4%B8%8B%E8%BD%BD" alt="下载最新版"></a>
 <img src="https://img.shields.io/badge/macOS-14%2B-111111?style=flat-square&logo=apple" alt="macOS 14+">
 <img src="https://img.shields.io/badge/Linux-x64-111111?style=flat-square&logo=linux&logoColor=white" alt="Linux x64">
 <img src="https://img.shields.io/badge/AI%20%E5%B7%A5%E5%85%B7-15%20%E4%B8%AA-6f42c1?style=flat-square" alt="接入 15 个 AI 工具">
@@ -46,7 +46,7 @@ hhhh 是一个轻量窗口，为每个会话自动维护一张任务卡，记录
 brew install --cask realjru/tap/hhhh
 ```
 
-也可以从 [Releases](https://github.com/realjru/hhhh/releases/latest) 下载 `hhhh-<版本>.dmg`，把 hhhh 拖进「应用程序」。
+也可以从 [Releases](https://github.com/realjru/task-trace/releases/latest) 下载 `hhhh-<版本>.dmg`，把 hhhh 拖进「应用程序」。
 
 <details>
 <summary>第一次打开时提示「无法验证开发者」</summary>
@@ -63,7 +63,7 @@ xattr -dr com.apple.quarantine /Applications/hhhh.app
 
 ### Linux
 
-从 [Releases](https://github.com/realjru/hhhh/releases/latest) 下载 x64 安装包，自带 Python，不用另装：
+从 [Releases](https://github.com/realjru/task-trace/releases/latest) 下载 x64 安装包，自带 Python，不用另装：
 
 - Ubuntu、Debian：`sudo apt install ./hhhh_<版本>_amd64.deb`，然后从应用菜单打开 hhhh。
 - 其他发行版：`chmod +x hhhh_<版本>_amd64.AppImage && ./hhhh_<版本>_amd64.AppImage`。

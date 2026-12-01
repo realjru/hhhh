@@ -8,7 +8,7 @@
 
 **A lightweight tool that auto-summarizes task cards. When AI runs multiple tasks in parallel, it helps you quickly recall each session's context.**
 
-<a href="https://github.com/realjru/hhhh/releases/latest"><img src="https://img.shields.io/github/v/release/realjru/hhhh?style=flat-square&label=download" alt="Download the latest release"></a>
+<a href="https://github.com/realjru/task-trace/releases/latest"><img src="https://img.shields.io/github/v/release/realjru/task-trace?style=flat-square&label=download" alt="Download the latest release"></a>
 <img src="https://img.shields.io/badge/macOS-14%2B-111111?style=flat-square&logo=apple" alt="macOS 14+">
 <img src="https://img.shields.io/badge/Linux-x64-111111?style=flat-square&logo=linux&logoColor=white" alt="Linux x64">
 <img src="https://img.shields.io/badge/AI%20tools-15-6f42c1?style=flat-square" alt="Connects 15 AI tools">
@@ -46,7 +46,7 @@ Needs macOS 14 or later, and Python 3 (the hooks run on it; any Mac with the Xco
 brew install --cask realjru/tap/hhhh
 ```
 
-Or download `hhhh-<version>.dmg` from [Releases](https://github.com/realjru/hhhh/releases/latest) and drag hhhh into Applications.
+Or download `hhhh-<version>.dmg` from [Releases](https://github.com/realjru/task-trace/releases/latest) and drag hhhh into Applications.
 
 <details>
 <summary>"Cannot verify the developer" on first launch</summary>
@@ -63,7 +63,7 @@ Or: double-click it once, then click "Open Anyway" at the bottom of System Setti
 
 ### Linux
 
-Download an x64 package from [Releases](https://github.com/realjru/hhhh/releases/latest). Python is bundled.
+Download an x64 package from [Releases](https://github.com/realjru/task-trace/releases/latest). Python is bundled.
 
 - Ubuntu, Debian: `sudo apt install ./hhhh_<version>_amd64.deb`, then open hhhh from the application menu.
 - Other distributions: `chmod +x hhhh_<version>_amd64.AppImage && ./hhhh_<version>_amd64.AppImage`.
